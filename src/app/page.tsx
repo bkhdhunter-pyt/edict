@@ -198,9 +198,8 @@ export default function HomePage(): React.JSX.Element {
     document.documentElement.classList.toggle("dark", loadedTheme === "dark");
 
     // Chọn ngẫu nhiên 1 trong 100 câu truyền cảm hứng khi mở app
-    setCurrentQuote(getRandomQuote());
-
     const saved = loadSession();
+    setCurrentQuote(getRandomQuote(undefined, saved?.member.grade));
     if (saved) {
       // Hiện ngay bản lưu trên máy, rồi lấy bản mới nhất từ máy chủ
       setSession(saved);
@@ -274,6 +273,7 @@ export default function HomePage(): React.JSX.Element {
       setProgress(nextProgress);
       setSavedWords(nextWords);
       const g = newSession.member.grade;
+      setCurrentQuote(getRandomQuote(undefined, g));
       setFlashcardDeckId(`g${g}-u1`);
       setGameIslandId(`g${g}-u1`);
       setActiveTab("dictionary");
@@ -794,7 +794,7 @@ export default function HomePage(): React.JSX.Element {
         {/* Góc Hải Đăng Truyền Cảm Hứng cố định hài hòa đầu trang */}
         <EncouragementBeaconCard
           quote={currentQuote}
-          onNextQuote={() => setCurrentQuote(getRandomQuote(currentQuote.id))}
+          onNextQuote={() => setCurrentQuote(getRandomQuote(currentQuote.id, session?.member.grade))}
           onSelectWord={(w) => void handleQuickLookupWordString(w)}
         />
 
@@ -953,7 +953,7 @@ export default function HomePage(): React.JSX.Element {
         isNewcomer={progress.xp === 0}
         isOpen={showWelcomeModal}
         onClose={() => setShowWelcomeModal(false)}
-        onNextQuote={() => setCurrentQuote(getRandomQuote(currentQuote.id))}
+        onNextQuote={() => setCurrentQuote(getRandomQuote(currentQuote.id, session?.member.grade))}
         onSelectWord={(w) => void handleQuickLookupWordString(w)}
       />
 
@@ -963,6 +963,7 @@ export default function HomePage(): React.JSX.Element {
         prevLevel={levelUpFrom}
         soundEnabled={progress.soundEnabled}
         onClose={() => setLevelUpTarget(null)}
+        learnerGrade={session?.member.grade}
       />
     </div>
     </OutfitContext.Provider>

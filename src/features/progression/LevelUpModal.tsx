@@ -15,6 +15,7 @@ interface LevelUpModalProps {
   prevLevel: number;
   soundEnabled: boolean;
   onClose: () => void;
+  learnerGrade?: number;
 }
 
 export const LevelUpModal: React.FC<LevelUpModalProps> = ({
@@ -22,6 +23,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
   prevLevel,
   soundEnabled,
   onClose,
+  learnerGrade,
 }) => {
   useEffect(() => {
     if (newLevel === null) return;
@@ -47,7 +49,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
   if (newLevel === null) return <></>;
 
   const rank = getRankTitleForLevel(newLevel);
-  const milestoneQuote = getQuoteForLevel(newLevel);
+  const milestoneQuote = getQuoteForLevel(newLevel, learnerGrade);
   const newOutfit = OUTFITS.filter(
     (o) => o.unlockLevel > prevLevel && o.unlockLevel <= newLevel
   ).pop();

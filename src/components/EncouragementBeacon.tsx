@@ -12,6 +12,7 @@ import {
 import type { EncouragementQuote } from "@/types/app";
 import { speakEnglishText } from "@/lib/sound";
 import StarFoxMascot from "@/components/StarFoxMascot";
+import { quoteNumberLabel } from "@/data/encouragements";
 
 interface ClickableQuoteTextProps {
   text: string;
@@ -121,7 +122,7 @@ export const WelcomeInspirationModal: React.FC<WelcomeInspirationModalProps> = (
 
           <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3.5 py-1 text-xs font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
             <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300" />
-            <span>Thông Điệp Ánh Sao #{quote.id}/100 · {quote.categoryLabelVi}</span>
+            <span>Thông Điệp Ánh Sao {quoteNumberLabel(quote)} · {quote.categoryLabelVi}</span>
           </div>
 
           <h2
@@ -215,7 +216,7 @@ export const EncouragementBeaconCard: React.FC<EncouragementBeaconCardProps> = (
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900 dark:bg-amber-400/20 dark:text-amber-200">
               <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300" />
-              <span>Hải Đăng Truyền Lửa · #{quote.id}/100</span>
+              <span>Hải Đăng Truyền Lửa · {quoteNumberLabel(quote)}</span>
             </span>
             <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">
               {quote.categoryLabelVi}

@@ -1,4 +1,6 @@
 import type { EncouragementQuote } from "@/types/app";
+import { isPrimaryGrade } from "@/lib/audience";
+import { KID_ENCOURAGEMENT_QUOTES, KID_QUOTE_ID_OFFSET } from "./kidEncouragements";
 
 /**
  * Trọn bộ 100 câu nói truyền cảm hứng được trích xuất nguyên bản từ Encouragement.docx,
@@ -746,15 +748,27 @@ export const ENCOURAGEMENT_QUOTES: EncouragementQuote[] = [
   },
 ];
 
-export function getRandomQuote(excludeId?: number): EncouragementQuote {
-  const candidates = excludeId
-    ? ENCOURAGEMENT_QUOTES.filter((q) => q.id !== excludeId)
-    : ENCOURAGEMENT_QUOTES;
-  const index = Math.floor(Math.random() * candidates.length);
-  return candidates[index] ?? ENCOURAGEMENT_QUOTES[0];
+/** Bé tiểu học (lớp 3–5) dùng bộ câu ngắn dễ hiểu, còn lại dùng 100 câu cấp 2 */
+export function quotesForGrade(grade?: number): EncouragementQuote[] {
+  return isPrimaryGrade(grade) ? KID_ENCOURAGEMENT_QUOTES : ENCOURAGEMENT_QUOTES;
 }
 
-export function getQuoteForLevel(level: number): EncouragementQuote {
-  const clamped = Math.max(1, Math.min(100, Math.floor(level)));
-  return ENCOURAGEMENT_QUOTES[clamped - 1] ?? ENCOURAGEMENT_QUOTES[0];
+export function getRandomQuote(excludeId?: number, grade?: number): EncouragementQuote {
+  const pool = quotesForGrade(grade);
+  const candidates = excludeId ? pool.filter((q) => q.id !== excludeId) : pool;
+  const index = Math.floor(Math.random() * candidates.length);
+  return candidates[index] ?? pool[0];
+}
+
+export function getQuoteForLevel(level: number, grade?: number): EncouragementQuote {
+  const pool = quotesForGrade(grade);
+  const n = Math.max(1, Math.floor(level));
+  return pool[(n - 1) % pool.length] ?? pool[0];
+}
+
+/** "#7/50" cho câu của bé tiểu học, "#56/100" cho câu cấp 2 */
+export function quoteNumberLabel(quote: EncouragementQuote): string {
+  return quote.id > KID_QUOTE_ID_OFFSET
+    ? `#${quote.id - KID_QUOTE_ID_OFFSET}/${KID_ENCOURAGEMENT_QUOTES.length}`
+    : `#${quote.id}/${ENCOURAGEMENT_QUOTES.length}`;
 }
