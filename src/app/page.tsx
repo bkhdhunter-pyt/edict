@@ -802,6 +802,7 @@ export default function HomePage(): React.JSX.Element {
             onOpenSettings={() => setActiveTab("notebook")}
             soundEnabled={progress.soundEnabled}
             onEarnXp={(amt, reason, key) => awardXp(amt, reason, key)}
+            learnerGrade={session?.member.grade}
           />
         ) : null}
 
@@ -938,6 +939,7 @@ export default function HomePage(): React.JSX.Element {
         quote={currentQuote}
         explorerName={progress.explorerName}
         level={levelInfo.level}
+        isNewcomer={progress.xp === 0}
         isOpen={showWelcomeModal}
         onClose={() => setShowWelcomeModal(false)}
         onNextQuote={() => setCurrentQuote(getRandomQuote(currentQuote.id))}

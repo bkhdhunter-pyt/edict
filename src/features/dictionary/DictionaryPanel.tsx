@@ -20,7 +20,8 @@ import type {
   SentenceCheckResult,
   WordEntry,
 } from "@/types/app";
-import { ALL_SEED_WORDS, findSeedWord } from "@/data/islands";
+import { ALL_SEED_WORDS, SGK_UNITS, findSeedWord } from "@/data/islands";
+import { getTodayIso } from "@/lib/storage";
 import { lookupWord } from "@/lib/lookup";
 import { speakEnglishText, playUiTone } from "@/lib/sound";
 import { PronunciationPractice } from "@/features/pronunciation/PronunciationPractice";
@@ -36,6 +37,8 @@ interface DictionaryPanelProps {
   onOpenSettings: () => void;
   soundEnabled: boolean;
   onEarnXp: (amount: number, reason: string, statKey?: "sentencesChecked") => void;
+  /** Lớp của bé: gợi ý từ hợp lứa tuổi */
+  learnerGrade?: number;
 }
 
 const QUICK_SUGGESTIONS = [
@@ -49,6 +52,28 @@ const QUICK_SUGGESTIONS = [
   "nutritious",
 ];
 
+/** Gợi ý 8 từ trong sách của lớp bé đang học, mỗi ngày đổi một bộ */
+function getGradeSuggestions(grade: number | undefined): Array<{ word: string; emoji?: string }> {
+  if (!grade || grade > 6) return QUICK_SUGGESTIONS.map((word) => ({ word }));
+  const seen = new Set<string>();
+  const pool = SGK_UNITS.filter((u) => u.grade === grade)
+    .flatMap((u) => u.words)
+    .filter((w) => {
+      const key = w.word.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  if (pool.length === 0) return QUICK_SUGGESTIONS.map((word) => ({ word }));
+  let hash = 0;
+  for (const ch of getTodayIso()) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const step = 7; // nhảy cách quãng để 8 từ thuộc nhiều Unit khác nhau
+  return Array.from({ length: Math.min(8, pool.length) }, (_, i) => {
+    const w = pool[(hash + i * step * 8) % pool.length];
+    return { word: w.word, emoji: w.emoji };
+  }).filter((w, i, arr) => arr.findIndex((x) => x.word === w.word) === i);
+}
+
 export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
   activeWord,
   onSelectWordEntry,
@@ -59,7 +84,10 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
   onOpenSettings,
   soundEnabled,
   onEarnXp,
+  learnerGrade,
 }) => {
+  const suggestions = useMemo(() => getGradeSuggestions(learnerGrade), [learnerGrade]);
+  const isPrimary = learnerGrade !== undefined && learnerGrade <= 5;
   const [query, setQuery] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -216,7 +244,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
               Kính Viễn Vọng Tra Từ AI (+10 XP mỗi từ mới)
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Nhập từ tiếng Anh <strong>hoặc nghĩa tiếng Việt</strong> bất kỳ — Cáo Sao AI sẽ giải nghĩa chuẩn cấp 2, đọc mẫu UK/US và bày mẹo nhớ cực nhanh!
+              Nhập từ tiếng Anh <strong>hoặc nghĩa tiếng Việt</strong> bất kỳ — Cáo Sao AI sẽ giải nghĩa dễ hiểu, đọc mẫu UK/US và bày mẹo nhớ cực nhanh!
             </p>
           </div>
         </div>
@@ -233,7 +261,11 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Ví dụ: perseverance, curious, hoặc gõ 'bền bỉ', 'môi trường'..."
+                placeholder={
+                  isPrimary
+                    ? "Ví dụ: cat, apple, hoặc gõ 'con mèo', 'quả táo'..."
+                    : "Ví dụ: perseverance, curious, hoặc gõ 'bền bỉ', 'môi trường'..."
+                }
                 className="h-13 w-full rounded-2xl border-2 border-sky-200 bg-sky-50/50 pl-12 pr-4 text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
             </div>
@@ -285,13 +317,14 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
             Từ hay nên thử:
           </span>
-          {QUICK_SUGGESTIONS.map((item) => (
+          {suggestions.map(({ word: item, emoji }) => (
             <button
               key={item}
               type="button"
               onClick={() => void executeLookup(item)}
               className="cursor-pointer rounded-full border border-sky-200 bg-white px-3 py-1 text-xs font-bold text-sky-800 transition hover:border-amber-400 hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:border-amber-400"
             >
+              {emoji ? <span className="mr-1" aria-hidden="true">{emoji}</span> : null}
               {item}
             </button>
           ))}

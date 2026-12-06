@@ -51,6 +51,8 @@ interface WelcomeInspirationModalProps {
   quote: EncouragementQuote;
   explorerName: string;
   level: number;
+  /** Hồ sơ mới tinh (chưa có XP): chào làm quen thay vì "chào mừng trở lại" */
+  isNewcomer?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onNextQuote: () => void;
@@ -61,6 +63,7 @@ export const WelcomeInspirationModal: React.FC<WelcomeInspirationModalProps> = (
   quote,
   explorerName,
   level,
+  isNewcomer = false,
   isOpen,
   onClose,
   onNextQuote,
@@ -125,7 +128,9 @@ export const WelcomeInspirationModal: React.FC<WelcomeInspirationModalProps> = (
             id="welcome-quote-title"
             className="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl"
           >
-            Chào mừng trở lại, {explorerName} (Lv.{level})!
+            {isNewcomer
+              ? `Chào ${explorerName}! Cáo Sao rất vui được làm bạn với em 🎉`
+              : `Chào mừng ${explorerName} quay lại (Lv.${level})!`}
           </h2>
 
           <div className="mt-4 w-full rounded-2xl border-2 border-sky-200 bg-sky-50/80 p-4 text-left dark:border-sky-800/70 dark:bg-slate-900/70">
