@@ -47,11 +47,15 @@ async function lookupWordInner(
   if (cached) return { entry: cached };
 
   try {
+    // Không để bé chờ mãi: quá 45 giây thì dừng và dùng bản có sẵn
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45_000);
     const res = await fetch("/api/dictionary", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query, apiKey, grade }),
-    });
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
     const data = (await res.json()) as {
       entry?: WordEntry;
       source?: string;

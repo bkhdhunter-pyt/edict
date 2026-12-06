@@ -4,13 +4,13 @@ export const MAX_LEVEL = 100;
 
 /**
  * Tính lượng XP cần để thăng từ cấp `level` lên `level + 1` (1 <= level <= 99).
- * Level đầu nhẹ nhàng (40 XP) để tạo hưng phấn tức thì cho học sinh cấp 2,
- * sau đó tăng mượt đến mốc Level 100.
+ * Level 1 cần 100 XP, sau đó tăng dần: tổng ~640 XP để lên Lv5, ~2.800 XP lên Lv10,
+ * ~14.000 XP lên Lv20, ~36.000 XP lên Lv30, ~120.000 XP lên Lv50.
  */
 export function getXpRequiredForStep(level: number): number {
   if (level >= MAX_LEVEL) return 0;
   const clamped = Math.max(1, Math.min(MAX_LEVEL - 1, Math.floor(level)));
-  return Math.floor(40 + 15 * Math.pow(clamped - 1, 1.25));
+  return Math.floor(100 + 30 * Math.pow(clamped - 1, 1.35));
 }
 
 /**

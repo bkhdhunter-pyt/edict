@@ -204,9 +204,9 @@ export const BossBattle: React.FC<BossBattleProps> = ({
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
           {result === "won"
             ? alreadyDefeated
-              ? "Chiến thắng lần nữa, quá đỉnh! (+30 XP)"
+              ? "Chiến thắng lần nữa, quá đỉnh!"
               : "Lần đầu hạ Boss: +100 XP, 3 Sao Vàng và Vương Miện cho bộ từ này!"
-            : "Ôn lại từ bằng Flashcard rồi quay lại phục thù nhé! (+10 XP vì đã dũng cảm)"}
+            : "Ôn lại từ bằng Flashcard rồi quay lại phục thù nhé!"}
         </p>
         <button
           type="button"

@@ -19,7 +19,12 @@ import { playUiTone, speakEnglishText } from "@/lib/sound";
 interface VocabularyGamesArenaProps {
   initialIslandId: string;
   soundEnabled: boolean;
-  onCompleteIslandGame: (islandId: string, starsEarned: number, xpEarned: number) => void;
+  onCompleteIslandGame: (
+    islandId: string,
+    starsEarned: number,
+    xpEarned: number,
+    gameMode?: "quiz" | "match"
+  ) => void;
   bossDefeated: string[];
   onBossResult: (deckId: string, won: boolean) => void;
 }
@@ -201,7 +206,7 @@ export const VocabularyGamesArena: React.FC<VocabularyGamesArenaProps> = ({
           const ratio = nextCorrect / quizQuestions.length;
           const stars = ratio >= 0.9 ? 3 : ratio >= 0.65 ? 2 : 1;
           const xp = 20 + nextCorrect * 5;
-          onCompleteIslandGame(activeIsland.id, stars, xp);
+          onCompleteIslandGame(activeIsland.id, stars, xp, "quiz");
         } else {
           setQIndex((prev) => prev + 1);
           setSelectedOption(null);
@@ -251,7 +256,7 @@ export const VocabularyGamesArena: React.FC<VocabularyGamesArenaProps> = ({
           if (updatedMatched.length === matchTiles.length / 2) {
             setMatchDone(true);
             const stars = nextMoves <= 8 ? 3 : nextMoves <= 12 ? 2 : 1;
-            onCompleteIslandGame(activeIsland.id, stars, 40);
+            onCompleteIslandGame(activeIsland.id, stars, 40, "match");
           }
         } else {
           playUiTone("wrong", soundEnabled);
@@ -284,7 +289,7 @@ export const VocabularyGamesArena: React.FC<VocabularyGamesArenaProps> = ({
               Đấu Trường Mini-Game Săn Sao Đảo Từ Vựng
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Vượt qua thử thách để nhận tới <strong>+50 XP</strong> và thắp sáng đủ <strong>3 Sao Vàng</strong> trên từng Hòn Đảo!
+              Vượt qua thử thách để nhận tới <strong>+50 XP</strong> (chơi lại bài cũ được ít XP hơn, mỗi ngày tính 1 lần) và thắp sáng đủ <strong>3 Sao Vàng</strong> trên từng Hòn Đảo!
             </p>
           </div>
 
@@ -387,7 +392,7 @@ export const VocabularyGamesArena: React.FC<VocabularyGamesArenaProps> = ({
               Hoàn thành Thử Thách Tia Chớp!
             </h3>
             <p className="mt-1 text-base font-bold text-sky-700 dark:text-sky-300">
-              Đúng {correctCount}/{quizQuestions.length} câu · Nhận +{20 + correctCount * 5} XP!
+              Đúng {correctCount}/{quizQuestions.length} câu · Nhận XP thưởng!
             </p>
             <div className="mt-3 flex justify-center gap-1.5">
               {[1, 2, 3].map((s) => {
@@ -508,7 +513,7 @@ export const VocabularyGamesArena: React.FC<VocabularyGamesArenaProps> = ({
             Ghép Xong Toàn Bộ Sao Biển!
           </h3>
           <p className="mt-1 text-base font-bold text-sky-700 dark:text-sky-300">
-            Hoàn thành sau {moves} lượt lật · Nhận +40 XP!
+            Hoàn thành sau {moves} lượt lật · Nhận XP thưởng!
           </p>
           <button
             type="button"

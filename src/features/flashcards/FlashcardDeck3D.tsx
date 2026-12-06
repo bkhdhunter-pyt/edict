@@ -18,7 +18,12 @@ interface FlashcardDeck3DProps {
   savedWords: SavedWordItem[];
   onRateWord: (entry: WordEntry, rating: "forgot" | "good" | "easy") => void;
   soundEnabled: boolean;
-  onEarnXp: (amount: number, reason: string, statKey?: "flashcardsReviewed") => void;
+  onEarnXp: (
+    amount: number,
+    reason: string,
+    statKey?: "flashcardsReviewed",
+    activityKey?: string
+  ) => void;
 }
 
 export const FlashcardDeck3D: React.FC<FlashcardDeck3DProps> = ({
@@ -73,12 +78,13 @@ export const FlashcardDeck3D: React.FC<FlashcardDeck3DProps> = ({
       if (!currentCard) return;
       onRateWord(currentCard, rating);
 
-      const xpGain = rating === "easy" ? 15 : rating === "good" ? 10 : 5;
+      // Mỗi thẻ: lần đầu 15 XP, ôn lại ít dần; mỗi ngày chỉ tính 1 lần (bất kể chọn nút nào)
       playUiTone(rating === "forgot" ? "flip" : "correct", soundEnabled);
       onEarnXp(
-        xpGain,
+        15,
         `Ôn thẻ Flashcard "${currentCard.word}"`,
-        "flashcardsReviewed"
+        "flashcardsReviewed",
+        `fc:${currentCard.word.toLowerCase()}`
       );
 
       setIsFlipped(false);
@@ -296,7 +302,7 @@ export const FlashcardDeck3D: React.FC<FlashcardDeck3DProps> = ({
               onClick={() => handleRate("forgot")}
               className="clay-btn-ghost border-rose-300 py-3 text-sm text-rose-700 hover:border-rose-400 dark:border-rose-800 dark:text-rose-300"
             >
-              Chưa nhớ kỹ · Ôn lại sớm (+5 XP)
+              Chưa nhớ kỹ · Ôn lại sớm
             </button>
 
             <button
@@ -304,7 +310,7 @@ export const FlashcardDeck3D: React.FC<FlashcardDeck3DProps> = ({
               onClick={() => handleRate("good")}
               className="clay-btn-primary py-3 text-sm"
             >
-              Nhớ khá tốt · Hẹn mai ôn (+10 XP)
+              Nhớ khá tốt · Hẹn mai ôn
             </button>
 
             <button
@@ -313,9 +319,12 @@ export const FlashcardDeck3D: React.FC<FlashcardDeck3DProps> = ({
               className="clay-btn-gold inline-flex items-center justify-center gap-1.5 py-3 text-sm"
             >
               <Sparkles className="h-4 w-4" />
-              <span>Thuộc làu làu (+15 XP)</span>
+              <span>Thuộc làu làu</span>
             </button>
           </div>
+          <p className="mt-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Mỗi thẻ: lần đầu +15 XP, các lần ôn sau ít dần · mỗi ngày chỉ tính điểm 1 lần. Hãy chọn thật đúng mức em nhớ nhé!
+          </p>
         </div>
       ) : null}
     </div>

@@ -18,7 +18,7 @@ interface AiGrammarTutorPanelProps {
   customApiKey: string;
   onOpenSettings: () => void;
   soundEnabled: boolean;
-  onEarnXp: (amount: number, reason: string) => void;
+  onEarnXp: (amount: number, reason: string, activityKey?: string) => void;
   /** Lớp của bé: câu hỏi gợi ý và lời giải đúng tầm tuổi */
   learnerGrade?: number;
 }
@@ -99,7 +99,11 @@ export const AiGrammarTutorPanel: React.FC<AiGrammarTutorPanelProps> = ({
         setReply(data.reply);
         setQuestion("");
         playUiTone("xp", soundEnabled);
-        onEarnXp(15, "Khám phá chủ điểm ngữ pháp cùng Cáo Sao AI");
+        onEarnXp(
+          15,
+          "Khám phá chủ điểm ngữ pháp cùng Cáo Sao AI",
+          `gr:${trimmed.toLowerCase().slice(0, 60)}`
+        );
       } catch (err) {
         const detail = err instanceof Error ? err.message : "";
         setErrorMsg(

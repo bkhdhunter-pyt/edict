@@ -9,6 +9,7 @@ import {
   clearPinFailures,
   createSession,
   deleteSession,
+  familyKey,
   generateFamilyCode,
   getKv,
   getPinFailures,
@@ -22,6 +23,8 @@ import {
   saveFamily,
   verifyPin,
 } from "@/lib/familyStore";
+import { calculateLevelInfo } from "@/features/progression/xpEngine";
+import { applyInactivityDecay } from "@/features/progression/xpRules";
 
 const MAX_MEMBERS = 8;
 const MAX_FAILS = 5;
@@ -60,12 +63,30 @@ function newMember(body: Body): FamilyMember | string {
   };
 }
 
+/** Ngày hôm nay theo giờ Việt Nam (YYYY-MM-DD) */
+function todayVn(): string {
+  return new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+}
+
 /** Tóm tắt điểm số của một bé cho Bảng Thi Đua */
 function summarize(data: MemberData | null) {
   const p = (data?.progress ?? {}) as Record<string, unknown>;
+  // Bé lâu không mở app vẫn bị trừ điểm vắng học trên bảng thi đua
+  const lastStudy =
+    typeof p.lastStudyDate === "string"
+      ? p.lastStudyDate
+      : typeof p.lastActiveDate === "string"
+        ? p.lastActiveDate
+        : undefined;
+  const xp = applyInactivityDecay(
+    Number(p.xp ?? 0),
+    lastStudy,
+    typeof p.decayCheckedDate === "string" ? p.decayCheckedDate : undefined,
+    todayVn()
+  ).xp;
   return {
-    xp: Number(p.xp ?? 0),
-    level: Number(p.level ?? 1),
+    xp,
+    level: calculateLevelInfo(xp).level,
     weeklyXp: Number(p.weeklyXp ?? 0),
     weekKey: typeof p.weekKey === "string" ? p.weekKey : "",
     streakDays: Number(p.streakDays ?? 0),
@@ -193,6 +214,42 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       member.pinHash = hashPin(pin);
       await saveFamily(kv, family);
       return NextResponse.json({ ok: true });
+    }
+
+    /* ---------- Chuyển hồ sơ của bé sang gia đình khác (về chung nhà với anh chị em) ---------- */
+    if (action === "moveToFamily") {
+      const target = normalizeFamilyCode(String(body.targetCode ?? ""));
+      if (target.length !== 8) return bad("Mã gia đình gồm 8 ký tự, bé kiểm tra lại nhé!");
+      if (target === session.code) return bad("Em đang ở trong gia đình này rồi!");
+      const [from, to] = await Promise.all([loadFamily(kv, session.code), loadFamily(kv, target)]);
+      if (!to) return bad("Không tìm thấy mã gia đình này. Bố mẹ kiểm tra lại nhé!", 404);
+      const member = from?.members.find((m) => m.id === session.memberId);
+      if (!from || !member) return bad("Không tìm thấy hồ sơ của em.", 404);
+      if (to.members.length >= MAX_MEMBERS) return bad("Gia đình kia đã đủ 8 bạn rồi.");
+      if (to.members.some((m) => m.name.toLowerCase() === member.name.toLowerCase())) {
+        return bad(`Gia đình kia đã có bạn tên "${member.name}". Hãy đổi tên một bạn rồi thử lại nhé!`);
+      }
+      if (to.members.some((m) => m.id === member.id)) member.id = randomUUID().slice(0, 8);
+
+      const oldDataKey = memberDataKey(session.code, session.memberId);
+      const data = await kv.get<MemberData>(oldDataKey);
+      if (data) await kv.set(memberDataKey(target, member.id), data);
+      to.members.push(member);
+      await saveFamily(kv, to);
+
+      from.members = from.members.filter((m) => m.id !== session.memberId);
+      if (from.members.length === 0) await kv.del(familyKey(from.code));
+      else await saveFamily(kv, from);
+      await kv.del(oldDataKey);
+      await deleteSession(kv, String(body.token));
+
+      const token = await createSession(kv, target, member.id);
+      return NextResponse.json({
+        code: target,
+        token,
+        member: publicMember(member),
+        members: to.members.map(publicMember),
+      });
     }
 
     if (action === "logout") {

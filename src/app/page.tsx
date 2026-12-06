@@ -1,7 +1,7 @@
 "use client";
 
 import { needsKidVersion, isPrimaryGrade } from "@/lib/audience";
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import {
   Search,
@@ -26,7 +26,14 @@ import type {
   WordEntry,
 } from "@/types/app";
 import { ENCOURAGEMENT_QUOTES, getRandomQuote } from "@/data/encouragements";
-import { ISLAND_TOPICS } from "@/data/islands";
+import { ISLAND_TOPICS, findSeedWord } from "@/data/islands";
+import { scrollToSectionSoon } from "@/lib/scroll";
+import {
+  DECAY_GRACE_DAYS,
+  activityKey,
+  computeReward,
+  recordActivity,
+} from "@/features/progression/xpRules";
 import { lookupWord } from "@/lib/lookup";
 import {
   calculateLevelInfo,
@@ -49,6 +56,7 @@ import {
   adoptRemoteLearnerData,
   clearLocalLearnerData,
   getWeekKey,
+  getTodayIso,
   updateSrsRating,
 } from "@/lib/storage";
 import { playUiTone } from "@/lib/sound";
@@ -73,6 +81,7 @@ import {
   familyApi,
   isGuestMode,
   loadSession,
+  saveFamilyCode,
   saveSession,
   setGuestMode,
 } from "@/lib/familyClient";
@@ -308,16 +317,43 @@ export default function HomePage(): React.JSX.Element {
     [progress.xp]
   );
 
+  // Bản tiến độ mới nhất (đọc ngay khi bé bấm liên tục, trước khi React kịp vẽ lại)
+  const progressRef = useRef(progress);
+  useEffect(() => {
+    progressRef.current = progress;
+  }, [progress]);
+
   const awardXp = useCallback(
     (
-      amount: number,
+      baseAmount: number,
       reason: string,
       statKey?:
         | "wordsLookedUp"
         | "flashcardsReviewed"
         | "gamesWon"
-        | "sentencesChecked"
+        | "sentencesChecked",
+      /** Mã hoạt động: lần đầu đủ điểm, lặp lại ít dần, mỗi ngày chỉ tính 1 lần */
+      activityKey?: string
     ) => {
+      const today = getTodayIso();
+      const reward = computeReward(progressRef.current, activityKey, baseAmount, today);
+      const amount = reward.amount;
+
+      if (amount <= 0) {
+        const msg = reward.dailyCapReached
+          ? `Hôm nay em đã nhận đủ điểm cho phần này rồi · ${reason}`
+          : `Hôm nay đã tính điểm rồi, mai ôn tiếp nhé! · ${reason}`;
+        setXpToast(msg);
+        setTimeout(() => setXpToast((curr) => (curr === msg ? null : curr)), 2600);
+        return;
+      }
+
+      // Ghi ngay vào bản mới nhất để bấm liên tục không được cộng 2 lần
+      progressRef.current = {
+        ...progressRef.current,
+        xpHistory: recordActivity(progressRef.current.xpHistory, activityKey, today),
+      };
+
       setProgress((prev) => {
         const prevLevel = calculateLevelInfo(prev.xp).level;
         const nextXp = prev.xp + amount;
@@ -330,6 +366,9 @@ export default function HomePage(): React.JSX.Element {
           weeklyXp: (prev.weekKey === thisWeek ? prev.weeklyXp : 0) + amount,
           weekKey: thisWeek,
           level: nextLevelInfo.level,
+          xpHistory: recordActivity(prev.xpHistory, activityKey, today),
+          lastStudyDate: today,
+          decayCheckedDate: today,
           wordsLookedUp:
             statKey === "wordsLookedUp"
               ? prev.wordsLookedUp + 1
@@ -357,40 +396,87 @@ export default function HomePage(): React.JSX.Element {
         return updated;
       });
 
-      setXpToast(`+${amount} XP · ${reason}`);
+      const label =
+        reward.nth > 1 ? `+${amount} XP · ${reason} (ôn lần ${reward.nth})` : `+${amount} XP · ${reason}`;
+      setXpToast(label);
       setTimeout(() => {
-        setXpToast((curr) => (curr === `+${amount} XP · ${reason}` ? null : curr));
+        setXpToast((curr) => (curr === label ? null : curr));
       }, 2600);
     },
     []
   );
 
+  // Tự cuộn: mở từ mới → cuộn tới thẻ từ; đổi mục → cuộn lên đầu nội dung
+  const mainRef = useRef<HTMLElement>(null);
+  const [wordFocusToken, setWordFocusToken] = useState(0);
+  const wordFocusAtRef = useRef(0);
+  const focusWordCard = useCallback(() => {
+    wordFocusAtRef.current = Date.now();
+    setWordFocusToken((t) => t + 1);
+  }, []);
+  const firstTabRenderRef = useRef(true);
+  useEffect(() => {
+    if (firstTabRenderRef.current) {
+      firstTabRenderRef.current = false;
+      return;
+    }
+    if (activeTab === "dictionary" && Date.now() - wordFocusAtRef.current < 800) return;
+    scrollToSectionSoon(() => mainRef.current);
+  }, [activeTab]);
+
   const handleSelectWordEntry = useCallback(
     (entry: WordEntry, isNewLookup: boolean) => {
       setActiveWord(entry);
       setActiveTab("dictionary");
+      focusWordCard();
 
       const key = entry.word.toLowerCase();
       if (isNewLookup && !seenWordsSession.has(key)) {
         setSeenWordsSession((prev) => new Set(prev).add(key));
         playUiTone("xp", progress.soundEnabled);
-        awardXp(10, `Khám phá từ "${entry.word}"`, "wordsLookedUp");
+        awardXp(10, `Khám phá từ "${entry.word}"`, "wordsLookedUp", activityKey("lk", entry.word));
       }
     },
-    [awardXp, progress.soundEnabled, seenWordsSession]
+    [awardXp, focusWordCard, progress.soundEnabled, seenWordsSession]
   );
+
+  // Lần tra gần nhất (bỏ qua kết quả AI về muộn của từ cũ khi bé đã bấm sang từ khác)
+  const lookupSeqRef = useRef(0);
+  const [aiPendingWord, setAiPendingWord] = useState<string | null>(null);
+  const [decayNoticeHidden, setDecayNoticeHidden] = useState(false);
 
   const handleQuickLookupWordString = useCallback(
     async (rawWord: string) => {
       const clean = rawWord.trim().toLowerCase();
       if (!clean) return;
 
+      const seq = ++lookupSeqRef.current;
       setActiveTab("dictionary");
-      const result = await lookupWord(clean, customApiKey, session?.member.grade);
-      if (result.entry) handleSelectWordEntry(result.entry, true);
+      const grade = session?.member.grade;
+      const seed = findSeedWord(clean);
+      // Có sẵn bản ngắn / bản cấp 2: hiện ngay cho bé đọc, AI viết xong sẽ thay vào
+      if (seed && (seed.isLite || needsKidVersion(seed, grade))) {
+        setActiveWord(seed);
+        setAiPendingWord(clean);
+        focusWordCard();
+      }
+      try {
+        const result = await lookupWord(clean, customApiKey, grade);
+        if (seq !== lookupSeqRef.current) return;
+        if (result.entry) handleSelectWordEntry(result.entry, true);
+      } finally {
+        if (seq === lookupSeqRef.current) setAiPendingWord(null);
+      }
     },
-    [customApiKey, handleSelectWordEntry, session?.member.grade]
+    [customApiKey, focusWordCard, handleSelectWordEntry, session?.member.grade]
   );
+
+  const handlePreviewEntry = useCallback((entry: WordEntry) => {
+    lookupSeqRef.current += 1;
+    setAiPendingWord(null);
+    setActiveWord(entry);
+    focusWordCard();
+  }, [focusWordCard]);
 
   /** Mở một từ: bé tiểu học gặp lời giải viết cho cấp 2 thì nhờ AI viết lại bản dễ hiểu */
   const handleOpenEntry = useCallback(
@@ -503,7 +589,7 @@ export default function HomePage(): React.JSX.Element {
   );
 
   const handleCompleteIslandGame = useCallback(
-    (islandId: string, starsEarned: number, xpEarned: number) => {
+    (islandId: string, starsEarned: number, xpEarned: number, gameMode: "quiz" | "match" = "quiz") => {
       setProgress((prev) => {
         const currentStars = prev.islandStars[islandId] ?? 0;
         const updated: LearnerProgress = {
@@ -516,7 +602,12 @@ export default function HomePage(): React.JSX.Element {
         saveProgress(updated);
         return updated;
       });
-      awardXp(xpEarned, "Hoàn thành thử thách Đấu Trường Mini-Game", "gamesWon");
+      awardXp(
+        xpEarned,
+        "Hoàn thành thử thách Đấu Trường Mini-Game",
+        "gamesWon",
+        activityKey(`game-${gameMode}`, islandId)
+      );
     },
     [awardXp]
   );
@@ -524,7 +615,7 @@ export default function HomePage(): React.JSX.Element {
   const handleBossResult = useCallback(
     (deckId: string, won: boolean) => {
       if (!won) {
-        awardXp(10, "Dũng cảm đấu Boss");
+        awardXp(10, "Dũng cảm đấu Boss", undefined, activityKey("boss-try", deckId));
         return;
       }
       const firstTime = !progress.bossDefeated.includes(deckId);
@@ -542,7 +633,7 @@ export default function HomePage(): React.JSX.Element {
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         confetti({ particleCount: 120, spread: 90, origin: { y: 0.5 } });
       }
-      awardXp(firstTime ? 100 : 30, "Hạ gục Boss", "gamesWon");
+      awardXp(100, firstTime ? "Lần đầu hạ gục Boss" : "Hạ gục Boss", "gamesWon", activityKey("boss", deckId));
     },
     [awardXp, progress.bossDefeated]
   );
@@ -790,13 +881,34 @@ export default function HomePage(): React.JSX.Element {
       </header>
 
       {/* Khối nội dung chính */}
-      <main className="mx-auto mt-5 max-w-6xl space-y-6 px-3 sm:px-5">
+      <main ref={mainRef} className="mx-auto mt-5 max-w-6xl space-y-6 px-3 sm:px-5">
         {/* Góc Hải Đăng Truyền Cảm Hứng cố định hài hòa đầu trang */}
         <EncouragementBeaconCard
           quote={currentQuote}
           onNextQuote={() => setCurrentQuote(getRandomQuote(currentQuote.id, session?.member.grade))}
           onSelectWord={(w) => void handleQuickLookupWordString(w)}
         />
+
+        {progress.lastDecay && progress.lastDecay.date === getTodayIso() && !decayNoticeHidden ? (
+          <div
+            role="status"
+            className="clay-card flex flex-wrap items-center gap-3 border-amber-300 bg-amber-50/90 p-4 dark:bg-amber-950/30"
+          >
+            <span className="text-3xl" aria-hidden>🦊</span>
+            <p className="min-w-0 flex-1 text-sm font-semibold text-amber-950 dark:text-amber-100">
+              Cáo Sao nhớ em lắm! Em đã nghỉ học {progress.lastDecay.days + DECAY_GRACE_DAYS} ngày nên bị trừ{" "}
+              <strong>{progress.lastDecay.amount} XP</strong>. Học ngay hôm nay để lấy lại điểm nhé — ngày nào cũng học
+              thì không bao giờ bị trừ đâu!
+            </p>
+            <button
+              type="button"
+              onClick={() => setDecayNoticeHidden(true)}
+              className="clay-btn-ghost px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200"
+            >
+              Em hiểu rồi
+            </button>
+          </div>
+        ) : null}
 
         {activeTab === "dictionary" ? (
           <DailyQuestCard
@@ -819,8 +931,11 @@ export default function HomePage(): React.JSX.Element {
             customApiKey={customApiKey}
             onOpenSettings={() => setActiveTab("notebook")}
             soundEnabled={progress.soundEnabled}
-            onEarnXp={(amt, reason, key) => awardXp(amt, reason, key)}
+            onEarnXp={(amt, reason, key, activity) => awardXp(amt, reason, key, activity)}
             learnerGrade={session?.member.grade}
+            onPreviewEntry={handlePreviewEntry}
+            aiPending={aiPendingWord !== null}
+            focusToken={wordFocusToken}
           />
         ) : null}
 
@@ -847,7 +962,7 @@ export default function HomePage(): React.JSX.Element {
             savedWords={savedWords}
             onRateWord={handleRateFlashcardWord}
             soundEnabled={progress.soundEnabled}
-            onEarnXp={(amt, reason, key) => awardXp(amt, reason, key)}
+            onEarnXp={(amt, reason, key, activity) => awardXp(amt, reason, key, activity)}
           />
         ) : null}
 
@@ -866,7 +981,7 @@ export default function HomePage(): React.JSX.Element {
             customApiKey={customApiKey}
             onOpenSettings={() => setActiveTab("notebook")}
             soundEnabled={progress.soundEnabled}
-            onEarnXp={(amt, reason) => awardXp(amt, reason)}
+            onEarnXp={(amt, reason, key) => awardXp(amt, reason, undefined, key)}
             learnerGrade={session?.member.grade}
           />
         ) : null}
@@ -929,6 +1044,11 @@ export default function HomePage(): React.JSX.Element {
             session={session}
             progress={progress}
             onRequireLogin={() => void handleSwitchLearner()}
+            onFamilyChanged={(next) => {
+              saveSession(next);
+              saveFamilyCode(next.code);
+              setSession(next);
+            }}
           />
         ) : null}
       </main>

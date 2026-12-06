@@ -76,7 +76,12 @@ interface PronunciationPracticeProps {
   ipaUk: string;
   ipaUs: string;
   soundEnabled: boolean;
-  onEarnXp: (amount: number, reason: string) => void;
+  onEarnXp: (
+    amount: number,
+    reason: string,
+    statKey?: undefined,
+    activityKey?: string
+  ) => void;
 }
 
 export const PronunciationPractice: React.FC<PronunciationPracticeProps> = ({
@@ -129,7 +134,7 @@ export const PronunciationPractice: React.FC<PronunciationPracticeProps> = ({
         playUiTone("correct", soundEnabled);
         if (rewardedForWord !== word.toLowerCase()) {
           setRewardedForWord(word.toLowerCase());
-          onEarnXp(15, `Phát âm chuẩn từ "${word}"`);
+          onEarnXp(15, `Phát âm chuẩn từ "${word}"`, undefined, `pr:${word.toLowerCase()}`);
         }
       } else {
         playUiTone("flip", soundEnabled);
@@ -258,7 +263,7 @@ export const PronunciationPractice: React.FC<PronunciationPracticeProps> = ({
             {accuracy >= 75 ? (
               <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-900 dark:bg-amber-400/20 dark:text-amber-200">
                 <Sparkles className="h-3 w-3" />
-                +15 XP
+                Chuẩn rồi!
               </span>
             ) : null}
           </div>

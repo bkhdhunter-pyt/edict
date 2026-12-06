@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { scrollToSectionSoon } from "@/lib/scroll";
 import {
   Search,
   Sparkles,
@@ -37,9 +38,20 @@ interface DictionaryPanelProps {
   customApiKey: string;
   onOpenSettings: () => void;
   soundEnabled: boolean;
-  onEarnXp: (amount: number, reason: string, statKey?: "sentencesChecked") => void;
+  onEarnXp: (
+    amount: number,
+    reason: string,
+    statKey?: "sentencesChecked",
+    activityKey?: string
+  ) => void;
   /** Lớp của bé: gợi ý từ hợp lứa tuổi */
   learnerGrade?: number;
+  /** Hiện ngay lời giải có sẵn trong lúc chờ AI viết bản đầy đủ / dễ hiểu hơn */
+  onPreviewEntry?: (entry: WordEntry) => void;
+  /** Trang chính đang chờ AI viết lại từ đang mở */
+  aiPending?: boolean;
+  /** Tăng lên mỗi khi bé mở một từ mới → tự cuộn tới thẻ từ */
+  focusToken?: number;
 }
 
 const QUICK_SUGGESTIONS = [
@@ -86,7 +98,14 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
   soundEnabled,
   onEarnXp,
   learnerGrade,
+  onPreviewEntry,
+  aiPending = false,
+  focusToken = 0,
 }) => {
+  const wordCardRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focusToken > 0) scrollToSectionSoon(() => wordCardRef.current);
+  }, [focusToken]);
   const suggestions = useMemo(() => getGradeSuggestions(learnerGrade), [learnerGrade]);
   const isPrimary = learnerGrade !== undefined && learnerGrade <= 5;
   const [query, setQuery] = useState("");
@@ -138,7 +157,11 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
       // Tra theo thứ tự: từ có sẵn → bộ nhớ đệm → Gemini AI → bản rút gọn
       const seed = findSeedWord(target);
       const instant = seed && !seed.isLite && !isPrimary;
-      if (!instant) setIsLoading(true);
+      if (!instant) {
+        setIsLoading(true);
+        // Có sẵn bản ngắn / bản cấp 2 → cho bé đọc ngay, AI viết xong sẽ tự thay vào
+        if (seed && onPreviewEntry) onPreviewEntry(seed);
+      }
       try {
         const result = await lookupWord(target, customApiKey, learnerGrade);
         if (!result.entry) {
@@ -160,7 +183,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
         setIsLoading(false);
       }
     },
-    [customApiKey, isPrimary, learnerGrade, onSelectWordEntry, soundEnabled]
+    [customApiKey, isPrimary, learnerGrade, onPreviewEntry, onSelectWordEntry, soundEnabled]
   );
 
   const handleFormSubmit = useCallback(
@@ -216,14 +239,16 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
           onEarnXp(
             25,
             `Đặt câu xuất sắc với từ "${activeWord.word}"`,
-            "sentencesChecked"
+            "sentencesChecked",
+            `sc:${activeWord.word.toLowerCase()}`
           );
         } else {
           playUiTone("xp", soundEnabled);
           onEarnXp(
             10,
             `Luyện đặt câu với từ "${activeWord.word}"`,
-            "sentencesChecked"
+            "sentencesChecked",
+            `sc:${activeWord.word.toLowerCase()}`
           );
         }
       } catch {
@@ -359,7 +384,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
       </div>
 
       {/* Thẻ Chi Tiết Từ Vựng Đang Xem */}
-      <article className="clay-card overflow-hidden p-5 sm:p-7">
+      <article ref={wordCardRef} className="clay-card overflow-hidden p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-sky-100 pb-5 dark:border-slate-800">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -429,7 +454,19 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
           </div>
         </div>
 
-        {activeWord.isLite || needsKidVersion(activeWord, learnerGrade) ? (
+        {isLoading || aiPending ? (
+          <div
+            role="status"
+            className="mt-5 flex items-center gap-3 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/80 p-4 dark:border-amber-700 dark:bg-amber-950/30"
+          >
+            <Loader2 className="h-5 w-5 shrink-0 animate-spin text-amber-600" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              {isPrimary
+                ? "Cáo Sao đang viết lời giải thật dễ hiểu cho em... Em đọc nghĩa bên dưới trước nhé!"
+                : "Cáo Sao AI đang bổ sung giải thích, từ đồng nghĩa và mẹo nhớ... Em xem trước phần bên dưới nhé!"}
+            </p>
+          </div>
+        ) : activeWord.isLite || needsKidVersion(activeWord, learnerGrade) ? (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/80 p-4 dark:border-sky-700 dark:bg-sky-950/30">
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
               {activeWord.isLite
@@ -438,15 +475,10 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
             </p>
             <button
               type="button"
-              disabled={isLoading}
               onClick={() => void executeLookup(activeWord.word)}
               className="clay-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
             >
-              {isLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
-              )}
+              <Sparkles className="h-4 w-4" />
               <span>{activeWord.isLite ? "Học sâu với AI" : "Giải thích dễ hơn"}</span>
             </button>
           </div>
@@ -644,7 +676,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
                   <span>Điểm câu của em: {sentenceResult.score}/10</span>
                 </div>
                 <span className="rounded-full bg-amber-100 px-3 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
-                  {sentenceResult.score >= 7 ? "+25 XP" : "+10 XP"}
+                  {sentenceResult.score >= 7 ? "Xuất sắc!" : "Cố lên!"}
                 </span>
               </div>
 

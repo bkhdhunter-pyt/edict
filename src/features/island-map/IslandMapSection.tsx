@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { scrollToSectionSoon } from "@/lib/scroll";
 import {
   GraduationCap,
   HeartHandshake,
@@ -105,6 +106,13 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
     ISLAND_TOPICS[0].id
   );
 
+  const detailRef = useRef<HTMLDivElement>(null);
+  /** Chọn bài/đảo rồi tự cuộn xuống phần từ vựng của bài đó */
+  const pickIsland = (id: string) => {
+    setSelectedIslandId(id);
+    scrollToSectionSoon(() => detailRef.current);
+  };
+
   const visibleIslands =
     cefrFilter === "ALL"
       ? ISLAND_TOPICS
@@ -186,7 +194,7 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
                 <button
                   key={unit.id}
                   type="button"
-                  onClick={() => setSelectedIslandId(unit.id)}
+                  onClick={() => pickIsland(unit.id)}
                   className={`clay-card cursor-pointer p-3.5 text-left ${
                     isSelected ? "ring-4 ring-amber-400/70 border-amber-400" : ""
                   }`}
@@ -260,13 +268,13 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
             return (
               <div
                 key={island.id}
-                onClick={() => setSelectedIslandId(island.id)}
+                onClick={() => pickIsland(island.id)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    setSelectedIslandId(island.id);
+                    pickIsland(island.id);
                   }
                 }}
                 className={`clay-card cursor-pointer p-4 text-left ${
@@ -322,7 +330,7 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
       )}
 
       {/* Chi tiết Kho Báu Từ Vựng Của Hòn Đảo Đang Chọn */}
-      <div className="clay-card p-5 sm:p-6">
+      <div ref={detailRef} className="clay-card scroll-mt-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-sky-100 pb-4 dark:border-slate-800">
           <div>
             <span className="text-xs font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">

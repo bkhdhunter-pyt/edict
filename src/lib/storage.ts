@@ -10,6 +10,7 @@ import {
   calculateLevelInfo,
   evaluateUnlockedBadges,
 } from "@/features/progression/xpEngine";
+import { applyInactivityDecay } from "@/features/progression/xpRules";
 
 const PROGRESS_KEY = "edict_learner_progress_v1";
 const SAVED_WORDS_KEY = "edict_saved_words_v1";
@@ -86,6 +87,9 @@ export function getDefaultProgress(): LearnerProgress {
     outfit: "captain",
     weeklyXp: 0,
     weekKey: getWeekKey(),
+    xpHistory: {},
+    lastStudyDate: getTodayIso(),
+    decayCheckedDate: getTodayIso(),
   };
 }
 
@@ -128,7 +132,15 @@ export function loadProgress(): LearnerProgress {
         ? parsed.dailyQuest
         : freshDailyQuest(today);
 
-    const xp = Math.max(0, parsed.xp ?? 0);
+    // Lâu không học thì bị trừ dần điểm (sau 2 ngày được nghỉ)
+    const lastStudyDate = parsed.lastStudyDate ?? parsed.lastActiveDate ?? today;
+    const decay = applyInactivityDecay(
+      Math.max(0, parsed.xp ?? 0),
+      lastStudyDate,
+      parsed.decayCheckedDate,
+      today
+    );
+    const xp = decay.xp;
     const levelInfo = calculateLevelInfo(xp);
 
     const merged: LearnerProgress = {
@@ -151,6 +163,11 @@ export function loadProgress(): LearnerProgress {
       outfit: parsed.outfit ?? "captain",
       weeklyXp: parsed.weekKey === getWeekKey() ? parsed.weeklyXp ?? 0 : 0,
       weekKey: getWeekKey(),
+      xpHistory: parsed.xpHistory ?? {},
+      lastStudyDate,
+      decayCheckedDate: today,
+      lastDecay:
+        decay.lost > 0 ? { date: today, amount: decay.lost, days: decay.days } : parsed.lastDecay,
     };
     merged.unlockedBadges = evaluateUnlockedBadges(merged);
     saveProgress(merged);

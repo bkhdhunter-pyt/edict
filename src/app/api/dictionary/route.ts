@@ -1,15 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
-  GEMINI_FALLBACK_MODEL,
-  GEMINI_MODEL,
   createGeminiClient,
+  generateStructuredJson,
   formatGeminiError,
   parseJsonSafe,
   resolveGeminiApiKey,
 } from "@/lib/geminiServer";
 import { findSeedWord } from "@/data/islands";
 import type { WordEntry } from "@/types/app";
-import { dictionaryRulesForGrade, learnerLabel, normalizeGrade } from "@/lib/audience";
+import {
+  dictionaryRulesForGrade,
+  isPrimaryGrade,
+  learnerLabel,
+  normalizeGrade,
+} from "@/lib/audience";
+import { getKv } from "@/lib/familyStore";
+
+/** Cho phép hàm chạy tới 60 giây trên Vercel (mặc định có thể ngắn hơn) */
+export const maxDuration = 60;
+
+const CACHE_TTL_SECONDS = 60 * 60 * 24 * 120;
 
 const WORD_ENTRY_SCHEMA = {
   type: "object",
@@ -97,52 +107,32 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const client = createGeminiClient(apiKey);
-    let outputText: string | null = null;
-
-    try {
-      const interaction = await client.interactions.create({
-        model: GEMINI_MODEL,
-        system_instruction: systemInstruction,
-        input: promptInput,
-        store: false,
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: WORD_ENTRY_SCHEMA,
-        },
-      });
-      outputText = interaction.output_text ?? null;
-    } catch (primaryErr) {
-      const check = formatGeminiError(primaryErr);
-      if (check.invalidKey) {
-        return NextResponse.json(
-          { error: check.userMessage, missingApiKey: true },
-          { status: 401 }
-        );
+    // Bộ nhớ dùng chung trên máy chủ: anh chị em tra cùng một từ thì lần sau có ngay
+    const kv = getKv();
+    const cacheKey = `edict:dict:v1:${isPrimaryGrade(grade) ? `p${grade}` : "s"}:${rawQuery.toLowerCase()}`;
+    if (kv) {
+      const hit = await kv.get<WordEntry>(cacheKey).catch(() => null);
+      if (hit?.word) {
+        return NextResponse.json({ entry: hit, source: "gemini", aiConfigured: true, cached: true });
       }
-      // Dự phòng tự động sang gemini-3.5-flash-lite nếu model chính quá tải tạm thời
-      const fallback = await client.interactions.create({
-        model: GEMINI_FALLBACK_MODEL,
-        system_instruction: systemInstruction,
-        input: promptInput,
-        store: false,
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: WORD_ENTRY_SCHEMA,
-        },
-      });
-      outputText = fallback.output_text ?? null;
     }
+
+    const client = createGeminiClient(apiKey);
+    const outputText = await generateStructuredJson(client, {
+      systemInstruction,
+      input: promptInput,
+      schema: WORD_ENTRY_SCHEMA,
+      maxOutputTokens: 1400,
+    });
 
     const parsed = parseJsonSafe<WordEntry>(outputText);
 
+    const entry: WordEntry = { ...parsed, word: parsed.word.trim() };
+    if (kv && entry.word) {
+      await kv.set(cacheKey, entry, CACHE_TTL_SECONDS).catch(() => undefined);
+    }
     return NextResponse.json({
-      entry: {
-        ...parsed,
-        word: parsed.word.trim(),
-      },
+      entry,
       source: "gemini",
       aiConfigured: true,
     });

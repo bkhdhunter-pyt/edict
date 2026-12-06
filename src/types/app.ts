@@ -117,6 +117,14 @@ export interface LearnerProgress {
   weeklyXp: number;
   /** Ngày thứ Hai đầu tuần (YYYY-MM-DD) mà weeklyXp đang tính */
   weekKey: string;
+  /** Lịch sử nhận điểm theo hoạt động: [số lần đã nhận điểm, ngày gần nhất] */
+  xpHistory?: Record<string, [number, string]>;
+  /** Ngày gần nhất thực sự học (có nhận XP) */
+  lastStudyDate?: string;
+  /** Ngày gần nhất đã kiểm tra trừ điểm vắng học */
+  decayCheckedDate?: string;
+  /** Lần trừ điểm gần nhất (để báo cho bé) */
+  lastDecay?: { date: string; amount: number; days: number };
 }
 
 export interface DailyQuestState {

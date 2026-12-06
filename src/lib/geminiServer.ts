@@ -83,3 +83,127 @@ export function parseJsonSafe<T>(rawText: string | null | undefined): T {
     .trim();
   return JSON.parse(cleaned) as T;
 }
+
+/* ------------------------------------------------------------------ */
+/*  Gọi AI nhanh: tắt "suy nghĩ dài", có hạn chờ, chạy song song dự phòng */
+/* ------------------------------------------------------------------ */
+
+/** Mỗi lần gọi model tối đa bao lâu (ms) */
+const CALL_TIMEOUT_MS = 20_000;
+/** Model chính chưa trả lời sau chừng này thì gọi thêm model dự phòng chạy song song */
+const HEDGE_AFTER_MS = 6_000;
+
+interface StructuredRequest {
+  systemInstruction: string;
+  input: string;
+  schema: Record<string, unknown>;
+  maxOutputTokens?: number;
+}
+
+function isThinkingConfigError(err: unknown): boolean {
+  const msg = String((err as { message?: string })?.message ?? err ?? "");
+  return /thinking/i.test(msg) && /(invalid|unsupported|not supported|400)/i.test(msg);
+}
+
+async function callModel(
+  client: GoogleGenAI,
+  model: string,
+  req: StructuredRequest,
+  signal: AbortSignal
+): Promise<string | null> {
+  const base = {
+    model,
+    system_instruction: req.systemInstruction,
+    input: req.input,
+    store: false,
+    response_format: {
+      type: "text" as const,
+      mime_type: "application/json",
+      schema: req.schema,
+    },
+  };
+  const options = { timeout_ms: CALL_TIMEOUT_MS, maxRetries: 0, signal };
+  try {
+    const res = await client.interactions.create(
+      {
+        ...base,
+        // Từ điển cho học sinh không cần suy luận dài: trả lời nhanh hơn rất nhiều
+        generation_config: {
+          thinking_level: "minimal",
+          max_output_tokens: req.maxOutputTokens ?? 1600,
+        },
+      },
+      options
+    );
+    return res.output_text ?? null;
+  } catch (err) {
+    // Model không hỗ trợ mức suy nghĩ "minimal" → gọi lại với cấu hình mặc định
+    if (!signal.aborted && isThinkingConfigError(err)) {
+      const res = await client.interactions.create(base, options);
+      return res.output_text ?? null;
+    }
+    throw err;
+  }
+}
+
+/**
+ * Gọi model chính; nếu sau vài giây chưa xong (hoặc lỗi) thì gọi thêm model dự phòng,
+ * lấy kết quả nào về trước. Khoá API sai → báo lỗi ngay.
+ */
+export function generateStructuredJson(
+  client: GoogleGenAI,
+  req: StructuredRequest
+): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const controller = new AbortController();
+    let done = false;
+    let started = 0;
+    let failures = 0;
+    let fallbackStarted = false;
+    let lastError: unknown = null;
+
+    const finish = (text: string | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      controller.abort();
+      resolve(text);
+    };
+
+    const fail = (err: unknown) => {
+      if (done) return;
+      lastError = err;
+      failures += 1;
+      if (formatGeminiError(err).invalidKey) {
+        done = true;
+        clearTimeout(timer);
+        controller.abort();
+        reject(err);
+        return;
+      }
+      if (!fallbackStarted) {
+        startFallback();
+        return;
+      }
+      if (failures >= started) {
+        done = true;
+        clearTimeout(timer);
+        reject(lastError);
+      }
+    };
+
+    const run = (model: string) => {
+      started += 1;
+      callModel(client, model, req, controller.signal).then(finish, fail);
+    };
+
+    const startFallback = () => {
+      if (fallbackStarted || done) return;
+      fallbackStarted = true;
+      run(GEMINI_FALLBACK_MODEL);
+    };
+
+    const timer = setTimeout(startFallback, HEDGE_AFTER_MS);
+    run(GEMINI_MODEL);
+  });
+}

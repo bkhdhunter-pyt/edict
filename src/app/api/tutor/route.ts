@@ -1,14 +1,15 @@
 import { learnerLabel, normalizeGrade, tutorRulesForGrade } from "@/lib/audience";
 import { NextResponse, type NextRequest } from "next/server";
 import {
-  GEMINI_FALLBACK_MODEL,
-  GEMINI_MODEL,
   createGeminiClient,
   formatGeminiError,
+  generateStructuredJson,
   parseJsonSafe,
   resolveGeminiApiKey,
 } from "@/lib/geminiServer";
 import type { GrammarChatReply, SentenceCheckResult } from "@/types/app";
+
+export const maxDuration = 60;
 
 const SENTENCE_CHECK_SCHEMA = {
   type: "object",
@@ -81,37 +82,12 @@ async function runTutorInteraction(
 ): Promise<string | null> {
   const systemInstruction = TUTOR_SYSTEM_INSTRUCTION + tutorRulesForGrade(grade);
   const client = createGeminiClient(apiKey);
-  try {
-    const interaction = await client.interactions.create({
-      model: GEMINI_MODEL,
-      system_instruction: systemInstruction,
-      input: promptInput,
-      store: false,
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema,
-      },
-    });
-    return interaction.output_text ?? null;
-  } catch (primaryErr) {
-    const check = formatGeminiError(primaryErr);
-    if (check.invalidKey) {
-      throw primaryErr;
-    }
-    const fallback = await client.interactions.create({
-      model: GEMINI_FALLBACK_MODEL,
-      system_instruction: systemInstruction,
-      input: promptInput,
-      store: false,
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema,
-      },
-    });
-    return fallback.output_text ?? null;
-  }
+  return generateStructuredJson(client, {
+    systemInstruction,
+    input: promptInput,
+    schema,
+    maxOutputTokens: 1600,
+  });
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
