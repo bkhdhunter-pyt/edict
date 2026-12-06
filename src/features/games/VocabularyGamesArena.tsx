@@ -12,7 +12,7 @@ import {
   Swords,
 } from "lucide-react";
 import { BossBattle } from "./BossBattle";
-import { ALL_SEED_WORDS, ISLAND_TOPICS, SGK_UNITS, findDeck } from "@/data/islands";
+import { ALL_SEED_WORDS, ISLAND_TOPICS, SGK_UNITS, SGK_GRADES, findDeck } from "@/data/islands";
 import type { WordEntry } from "@/types/app";
 import { playUiTone, speakEnglishText } from "@/lib/sound";
 
@@ -308,7 +308,7 @@ export const VocabularyGamesArena: React.FC<VocabularyGamesArenaProps> = ({
                   </option>
                 ))}
               </optgroup>
-              {[6, 7, 8, 9].map((g) => (
+              {SGK_GRADES.map((g) => (
                 <optgroup key={g} label={`SGK Lớp ${g}`}>
                   {SGK_UNITS.filter((u) => u.grade === g).map((u) => (
                     <option key={u.id} value={u.id}>

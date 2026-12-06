@@ -8,15 +8,18 @@ import { getRankTitleForLevel } from "@/features/progression/xpEngine";
 import { getQuoteForLevel } from "@/data/encouragements";
 import { playVictoryLevelUpSound } from "@/lib/sound";
 import { OUTFITS } from "@/components/outfits";
+import { getEvolutionStage } from "@/components/evolution";
 
 interface LevelUpModalProps {
   newLevel: number | null;
+  prevLevel: number;
   soundEnabled: boolean;
   onClose: () => void;
 }
 
 export const LevelUpModal: React.FC<LevelUpModalProps> = ({
   newLevel,
+  prevLevel,
   soundEnabled,
   onClose,
 }) => {
@@ -45,7 +48,13 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
 
   const rank = getRankTitleForLevel(newLevel);
   const milestoneQuote = getQuoteForLevel(newLevel);
-  const newOutfit = OUTFITS.find((o) => o.unlockLevel === newLevel);
+  const newOutfit = OUTFITS.filter(
+    (o) => o.unlockLevel > prevLevel && o.unlockLevel <= newLevel
+  ).pop();
+  const evolved =
+    getEvolutionStage(newLevel).index > getEvolutionStage(prevLevel).index
+      ? getEvolutionStage(newLevel)
+      : null;
 
   return (
     <div
@@ -88,6 +97,15 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           {rank.subtitleVi}
         </p>
+
+        {evolved ? (
+          <div className="mt-3 flex items-center gap-3 rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-amber-100 to-sky-100 p-3 text-left dark:border-amber-500 dark:from-amber-950/50 dark:to-sky-950/50">
+            <StarFoxMascot size={64} level={newLevel} mood="celebrating" />
+            <p className="text-sm font-bold text-amber-950 dark:text-amber-100">
+              ✨ Cáo Sao đã tiến hoá thành <strong>{evolved.nameVi}</strong>! Mới có: {evolved.newFeatureVi}.
+            </p>
+          </div>
+        ) : null}
 
         {newOutfit ? (
           <div className="mt-3 flex items-center gap-3 rounded-2xl border-2 border-violet-300 bg-violet-50 p-3 text-left dark:border-violet-700 dark:bg-violet-950/40">

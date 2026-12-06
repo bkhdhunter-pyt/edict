@@ -1,5 +1,5 @@
 import type { DailyQuestState, WordEntry } from "@/types/app";
-import { ALL_SEED_WORDS } from "@/data/islands";
+import { ALL_SEED_WORDS, SGK_UNITS } from "@/data/islands";
 import { freshDailyQuest, getTodayIso } from "@/lib/storage";
 
 export const QUEST_TARGETS = {
@@ -45,19 +45,34 @@ export function isAllQuestsDone(state: DailyQuestState): boolean {
 }
 
 /** Danh sách từ không trùng để chọn "Từ của ngày" */
-const UNIQUE_WORDS: WordEntry[] = (() => {
+function uniqueWords(list: WordEntry[]): WordEntry[] {
   const seen = new Set<string>();
-  return ALL_SEED_WORDS.filter((w) => {
+  return list.filter((w) => {
     const key = w.word.toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
-})();
+}
+
+const UNIQUE_WORDS: WordEntry[] = uniqueWords(ALL_SEED_WORDS);
+const WORDS_BY_GRADE = new Map<number, WordEntry[]>();
+
+/** Kho từ hợp với lớp của bé (lớp 3 học từ lớp 3...), không có lớp thì dùng cả kho */
+function poolForGrade(grade?: number): WordEntry[] {
+  if (!grade) return UNIQUE_WORDS;
+  let pool = WORDS_BY_GRADE.get(grade);
+  if (!pool) {
+    pool = uniqueWords(SGK_UNITS.filter((u) => u.grade === grade).flatMap((u) => u.words));
+    WORDS_BY_GRADE.set(grade, pool);
+  }
+  return pool.length > 0 ? pool : UNIQUE_WORDS;
+}
 
 /** Mỗi ngày một từ cố định (cả ngày giống nhau, ngày sau đổi từ khác) */
-export function getWordOfDay(dateIso: string = getTodayIso()): WordEntry {
+export function getWordOfDay(dateIso: string = getTodayIso(), grade?: number): WordEntry {
+  const pool = poolForGrade(grade);
   let hash = 0;
   for (const ch of dateIso) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return UNIQUE_WORDS[hash % UNIQUE_WORDS.length];
+  return pool[hash % pool.length];
 }

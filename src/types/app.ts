@@ -37,6 +37,8 @@ export interface WordEntry {
   topicId?: string;
   /** Từ ở dạng rút gọn (chưa có đồng nghĩa, họ từ, mẹo nhớ) — bấm "Học sâu" để AI bổ sung */
   isLite?: boolean;
+  /** Hình minh hoạ emoji (từ vựng tiểu học) */
+  emoji?: string;
 }
 
 export interface IslandTopic {
@@ -109,6 +111,10 @@ export interface LearnerProgress {
   bossDefeated: string[];
   /** Trang phục Cáo Sao đang mặc */
   outfit: string;
+  /** XP kiếm được trong tuần hiện tại (tính lại mỗi thứ Hai) */
+  weeklyXp: number;
+  /** Ngày thứ Hai đầu tuần (YYYY-MM-DD) mà weeklyXp đang tính */
+  weekKey: string;
 }
 
 export interface DailyQuestState {

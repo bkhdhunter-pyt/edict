@@ -45,3 +45,25 @@ export function expandCompactWords(
     isLite: true,
   }));
 }
+
+/** Dạng rút gọn cho tiểu học: thêm emoji minh hoạ ở đầu */
+export type PrimaryWord = [
+  emoji: string,
+  word: string,
+  partOfSpeech: string,
+  ipaUk: string,
+  meaningVi: string,
+  exampleEn: string,
+  exampleVi: string,
+  ipaUs?: string,
+];
+
+export function expandPrimaryWords(
+  list: PrimaryWord[],
+  topicId: string
+): WordEntry[] {
+  return list.map(([emoji, ...rest]) => ({
+    ...expandCompactWords([rest as CompactWord], topicId, "A1")[0],
+    emoji,
+  }));
+}

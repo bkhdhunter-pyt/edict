@@ -44,6 +44,17 @@ function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((b.getTime() - a.getTime()) / (24 * 60 * 60 * 1000));
 }
 
+/** Ngày thứ Hai của tuần hiện tại (YYYY-MM-DD) */
+export function getWeekKey(date: Date = new Date()): string {
+  const d = new Date(date);
+  const day = (d.getDay() + 6) % 7; // thứ Hai = 0
+  d.setDate(d.getDate() - day);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
+}
+
 export function freshDailyQuest(date: string = getTodayIso()): DailyQuestState {
   return {
     date,
@@ -73,6 +84,8 @@ export function getDefaultProgress(): LearnerProgress {
     streakFreezes: 1,
     bossDefeated: [],
     outfit: "captain",
+    weeklyXp: 0,
+    weekKey: getWeekKey(),
   };
 }
 
@@ -136,6 +149,8 @@ export function loadProgress(): LearnerProgress {
       lastFreezeUsedDate,
       bossDefeated: parsed.bossDefeated ?? [],
       outfit: parsed.outfit ?? "captain",
+      weeklyXp: parsed.weekKey === getWeekKey() ? parsed.weeklyXp ?? 0 : 0,
+      weekKey: getWeekKey(),
     };
     merged.unlockedBadges = evaluateUnlockedBadges(merged);
     saveProgress(merged);
@@ -380,5 +395,35 @@ export function shouldShowWelcomeToday(): boolean {
     return true;
   } catch {
     return true;
+  }
+}
+
+/** Xoá tiến độ trên máy (khi bé đăng xuất để người khác đăng nhập) */
+export function clearLocalLearnerData(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(PROGRESS_KEY);
+  window.localStorage.removeItem(SAVED_WORDS_KEY);
+}
+
+/** Ghi dữ liệu tải từ máy chủ vào máy rồi đọc lại (tự tính chuỗi ngày, nhiệm vụ, tuần) */
+export function adoptRemoteLearnerData(
+  progress: Partial<LearnerProgress>,
+  savedWords: SavedWordItem[]
+): { progress: LearnerProgress; savedWords: SavedWordItem[] } {
+  window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  saveSavedWords(Array.isArray(savedWords) ? savedWords : []);
+  return { progress: loadProgress(), savedWords: loadSavedWords() };
+}
+
+/** Có tiến độ học trên máy này chưa (để hỏi có chuyển vào hồ sơ mới không) */
+export function hasLocalProgress(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = window.localStorage.getItem(PROGRESS_KEY);
+    if (!raw) return false;
+    const p = JSON.parse(raw) as Partial<LearnerProgress>;
+    return (p.xp ?? 0) > 0;
+  } catch {
+    return false;
   }
 }

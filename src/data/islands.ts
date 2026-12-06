@@ -1,7 +1,7 @@
 import type { IslandTopic, WordEntry } from "@/types/app";
 import { expandCompactWords } from "./compact";
 import { ISLAND_EXTRA_WORDS } from "./islandExtras";
-import { SGK_UNITS } from "./sgkUnits";
+import { SGK_UNITS, SGK_GRADES } from "./sgkUnits";
 
 export const ISLAND_TOPICS: IslandTopic[] = [
   {
@@ -1091,9 +1091,9 @@ for (const island of ISLAND_TOPICS) {
   );
 }
 
-export { SGK_UNITS };
+export { SGK_UNITS, SGK_GRADES };
 
-/** Mọi bộ từ: 8 đảo chủ đề + 48 Unit SGK */
+/** Mọi bộ từ: 8 đảo chủ đề + các Unit SGK lớp 3–9 */
 export const ALL_DECKS: IslandTopic[] = [...ISLAND_TOPICS, ...SGK_UNITS];
 
 export function findDeck(id: string): IslandTopic {
@@ -1112,4 +1112,10 @@ export function findSeedWord(query: string): WordEntry | undefined {
     (w) => w.word.toLowerCase() === normalized
   );
   return matches.find((w) => !w.isLite) ?? matches[0];
+}
+
+/** Emoji minh hoạ của từ (có ở từ vựng tiểu học) */
+export function findSeedEmoji(query: string): string | undefined {
+  const normalized = query.trim().toLowerCase();
+  return ALL_SEED_WORDS.find((w) => w.emoji && w.word.toLowerCase() === normalized)?.emoji;
 }

@@ -17,7 +17,7 @@ import {
   Volume2,
 } from "lucide-react";
 import type { CefrLevel, IslandTopic, WordEntry } from "@/types/app";
-import { ISLAND_TOPICS, SGK_UNITS, findDeck } from "@/data/islands";
+import { ISLAND_TOPICS, SGK_UNITS, SGK_GRADES, findDeck } from "@/data/islands";
 import { speakEnglishText } from "@/lib/sound";
 
 interface IslandMapSectionProps {
@@ -25,6 +25,8 @@ interface IslandMapSectionProps {
   onOpenWordInDictionary: (entry: WordEntry) => void;
   onStartIslandFlashcards: (islandId: string) => void;
   onStartIslandGame: (islandId: string) => void;
+  /** Lớp của bé đang học: mở sẵn SGK đúng lớp */
+  learnerGrade?: number;
 }
 
 const ICON_MAP = {
@@ -93,10 +95,12 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
   onOpenWordInDictionary,
   onStartIslandFlashcards,
   onStartIslandGame,
+  learnerGrade,
 }) => {
+  const hasGrade = learnerGrade !== undefined && SGK_GRADES.includes(learnerGrade);
   const [cefrFilter, setCefrFilter] = useState<"ALL" | CefrLevel>("ALL");
-  const [viewMode, setViewMode] = useState<"islands" | "sgk">("islands");
-  const [sgkGrade, setSgkGrade] = useState<number>(6);
+  const [viewMode, setViewMode] = useState<"islands" | "sgk">(hasGrade ? "sgk" : "islands");
+  const [sgkGrade, setSgkGrade] = useState<number>(hasGrade ? learnerGrade : 6);
   const [selectedIslandId, setSelectedIslandId] = useState<string>(
     ISLAND_TOPICS[0].id
   );
@@ -153,7 +157,7 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {[6, 7, 8, 9].map((g) => (
+              {SGK_GRADES.map((g) => (
                 <button
                   key={g}
                   type="button"
@@ -359,6 +363,7 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-lg font-extrabold text-sky-700 dark:text-sky-300">
+                    {w.emoji && <span className="mr-1.5" aria-hidden="true">{w.emoji}</span>}
                     {w.word}
                   </span>
                   <button

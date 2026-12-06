@@ -1,7 +1,7 @@
 "use client";
 
 import type { WordEntry } from "@/types/app";
-import { findSeedWord } from "@/data/islands";
+import { findSeedEmoji, findSeedWord } from "@/data/islands";
 import { getCachedWord, setCachedWord } from "@/lib/storage";
 
 export interface LookupResult {
@@ -16,6 +16,18 @@ export interface LookupResult {
  * Thứ tự tra: từ đầy đủ có sẵn → bộ nhớ đệm → Gemini AI → bản rút gọn có sẵn (khi mất mạng / chưa có key).
  */
 export async function lookupWord(
+  rawQuery: string,
+  apiKey: string
+): Promise<LookupResult> {
+  const result = await lookupWordInner(rawQuery, apiKey);
+  if (result.entry && !result.entry.emoji) {
+    const emoji = findSeedEmoji(result.entry.word);
+    if (emoji) return { ...result, entry: { ...result.entry, emoji } };
+  }
+  return result;
+}
+
+async function lookupWordInner(
   rawQuery: string,
   apiKey: string
 ): Promise<LookupResult> {

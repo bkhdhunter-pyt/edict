@@ -10,7 +10,7 @@ import {
   RefreshCcw,
 } from "lucide-react";
 import type { SavedWordItem, WordEntry } from "@/types/app";
-import { ISLAND_TOPICS, SGK_UNITS, findDeck } from "@/data/islands";
+import { ISLAND_TOPICS, SGK_UNITS, SGK_GRADES, findDeck } from "@/data/islands";
 import { playUiTone, speakEnglishText } from "@/lib/sound";
 
 interface FlashcardDeck3DProps {
@@ -138,7 +138,7 @@ export const FlashcardDeck3D: React.FC<FlashcardDeck3DProps> = ({
                   </option>
                 ))}
               </optgroup>
-              {[6, 7, 8, 9].map((g) => (
+              {SGK_GRADES.map((g) => (
                 <optgroup key={g} label={`SGK Lớp ${g}`}>
                   {SGK_UNITS.filter((u) => u.grade === g).map((u) => (
                     <option key={u.id} value={u.id}>
@@ -220,6 +220,11 @@ export const FlashcardDeck3D: React.FC<FlashcardDeck3DProps> = ({
                   </span>
                 </div>
 
+                {currentCard.emoji && (
+                  <div className="mt-3 text-6xl leading-none" aria-hidden="true">
+                    {currentCard.emoji}
+                  </div>
+                )}
                 <h3 className="mt-4 text-4xl font-extrabold text-sky-700 dark:text-sky-300 sm:text-5xl">
                   {currentCard.word}
                 </h3>

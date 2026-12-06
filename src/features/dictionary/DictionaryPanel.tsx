@@ -323,6 +323,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h3 className="text-3xl font-extrabold tracking-tight text-sky-700 dark:text-sky-300 sm:text-4xl">
+                {activeWord.emoji && <span className="mr-2" aria-hidden="true">{activeWord.emoji}</span>}
                 {activeWord.word}
               </h3>
               <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-extrabold text-amber-950">

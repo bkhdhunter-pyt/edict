@@ -15,6 +15,8 @@ import {
   VolumeX,
   Moon,
   Sun,
+  Trophy,
+  LogOut,
 } from "lucide-react";
 import type {
   EncouragementQuote,
@@ -43,6 +45,9 @@ import {
   saveSavedWords,
   saveThemeMode,
   shouldShowWelcomeToday,
+  adoptRemoteLearnerData,
+  clearLocalLearnerData,
+  getWeekKey,
   updateSrsRating,
 } from "@/lib/storage";
 import { playUiTone } from "@/lib/sound";
@@ -57,6 +62,19 @@ import StarFoxMascot from "@/components/StarFoxMascot";
 import { DailyQuestCard } from "@/features/quests/DailyQuestCard";
 import { OutfitWardrobe } from "@/features/progression/OutfitWardrobe";
 import { OutfitContext, isOutfitUnlocked } from "@/components/outfits";
+import { LevelContext } from "@/components/evolution";
+import { FamilyGate } from "@/features/family/FamilyGate";
+import { LeaderboardPanel } from "@/features/family/LeaderboardPanel";
+import {
+  type FamilySession,
+  type MemberDataPayload,
+  FamilyApiError,
+  familyApi,
+  isGuestMode,
+  loadSession,
+  saveSession,
+  setGuestMode,
+} from "@/lib/familyClient";
 import {
   CHEST_XP,
   MAX_STREAK_FREEZES,
@@ -124,7 +142,8 @@ type NavTab =
   | "flashcards"
   | "games"
   | "tutor"
-  | "notebook";
+  | "notebook"
+  | "family";
 
 export default function HomePage(): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<NavTab>("dictionary");
@@ -156,6 +175,14 @@ export default function HomePage(): React.JSX.Element {
   // Thông báo cộng XP nổi & Modal Thăng Cấp 1..100
   const [xpToast, setXpToast] = useState<string | null>(null);
   const [levelUpTarget, setLevelUpTarget] = useState<number | null>(null);
+  const [levelUpFrom, setLevelUpFrom] = useState<number>(1);
+
+  // Đăng nhập gia đình: "loading" khi mới mở, "gate" là màn chọn bé, "ready" là đang học
+  const [authState, setAuthState] = useState<"loading" | "gate" | "ready">("loading");
+  const [session, setSession] = useState<FamilySession | null>(null);
+  const [syncState, setSyncState] = useState<"idle" | "saving" | "error">("idle");
+  // Chỉ đồng bộ lên máy chủ sau khi đã tải bản mới nhất về (tránh ghi đè dữ liệu học ở máy khác)
+  const [remoteLoaded, setRemoteLoaded] = useState(false);
 
   useEffect(() => {
     const loadedProgress = loadProgress();
@@ -171,8 +198,109 @@ export default function HomePage(): React.JSX.Element {
 
     // Chọn ngẫu nhiên 1 trong 100 câu truyền cảm hứng khi mở app
     setCurrentQuote(getRandomQuote());
-    setShowWelcomeModal(shouldShowWelcomeToday());
+
+    const saved = loadSession();
+    if (saved) {
+      // Hiện ngay bản lưu trên máy, rồi lấy bản mới nhất từ máy chủ
+      setSession(saved);
+      const g = saved.member.grade;
+      if (g) {
+        setFlashcardDeckId(`g${g}-u1`);
+        setGameIslandId(`g${g}-u1`);
+      }
+      setAuthState("ready");
+      setShowWelcomeModal(shouldShowWelcomeToday());
+      familyApi<{ data: MemberDataPayload | null }>("load", { token: saved.token })
+        .then((res) => {
+          if (res.data?.progress) {
+            const adopted = adoptRemoteLearnerData(res.data.progress, res.data.savedWords);
+            setProgress(adopted.progress);
+            setSavedWords(adopted.savedWords);
+          }
+          setRemoteLoaded(true);
+        })
+        .catch((e: unknown) => {
+          if (e instanceof FamilyApiError && e.status === 401) {
+            saveSession(null);
+            clearLocalLearnerData();
+            setSession(null);
+            setProgress(getDefaultProgress());
+            setSavedWords([]);
+            setAuthState("gate");
+          } else {
+            setSyncState("error");
+          }
+        });
+    } else if (isGuestMode()) {
+      setAuthState("ready");
+      setShowWelcomeModal(shouldShowWelcomeToday());
+    } else {
+      setAuthState("gate");
+    }
   }, []);
+
+  /* ---------- Đồng bộ tiến độ lên máy chủ (chờ 1,5 giây sau thay đổi cuối) ---------- */
+  useEffect(() => {
+    if (authState !== "ready" || !session || !remoteLoaded) return;
+    const timer = setTimeout(() => {
+      setSyncState("saving");
+      familyApi("save", { token: session.token, progress, savedWords })
+        .then(() => setSyncState("idle"))
+        .catch(() => setSyncState("error"));
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [authState, session, remoteLoaded, progress, savedWords]);
+
+  const handleLoggedIn = useCallback(
+    (newSession: FamilySession, data: MemberDataPayload | null, migrateLocal: boolean) => {
+      saveSession(newSession);
+      setGuestMode(false);
+      setSession(newSession);
+      setRemoteLoaded(true);
+      let nextProgress: LearnerProgress;
+      let nextWords: SavedWordItem[];
+      if (data?.progress) {
+        const adopted = adoptRemoteLearnerData(data.progress, data.savedWords);
+        nextProgress = adopted.progress;
+        nextWords = adopted.savedWords;
+      } else {
+        if (!migrateLocal) clearLocalLearnerData();
+        nextProgress = { ...loadProgress(), explorerName: newSession.member.name };
+        nextWords = migrateLocal ? loadSavedWords() : [];
+        saveProgress(nextProgress);
+        saveSavedWords(nextWords);
+      }
+      setProgress(nextProgress);
+      setSavedWords(nextWords);
+      const g = newSession.member.grade;
+      setFlashcardDeckId(`g${g}-u1`);
+      setGameIslandId(`g${g}-u1`);
+      setActiveTab("dictionary");
+      setAuthState("ready");
+      setShowWelcomeModal(true);
+    },
+    []
+  );
+
+  const handleSwitchLearner = useCallback(async () => {
+    if (session) {
+      try {
+        await familyApi("save", { token: session.token, progress, savedWords });
+        await familyApi("logout", { token: session.token });
+      } catch {
+        // vẫn cho đổi người; dữ liệu mới nhất đã được đồng bộ trước đó
+      }
+      clearLocalLearnerData();
+      saveSession(null);
+      setSession(null);
+      setRemoteLoaded(false);
+      setProgress(getDefaultProgress());
+      setSavedWords([]);
+    }
+    setGuestMode(false);
+    setShowWelcomeModal(false);
+    setAuthState("gate");
+  }, [progress, savedWords, session]);
 
   const levelInfo = useMemo(
     () => calculateLevelInfo(progress.xp),
@@ -194,9 +322,12 @@ export default function HomePage(): React.JSX.Element {
         const nextXp = prev.xp + amount;
         const nextLevelInfo = calculateLevelInfo(nextXp);
 
+        const thisWeek = getWeekKey();
         const updated: LearnerProgress = {
           ...prev,
           xp: nextXp,
+          weeklyXp: (prev.weekKey === thisWeek ? prev.weeklyXp : 0) + amount,
+          weekKey: thisWeek,
           level: nextLevelInfo.level,
           wordsLookedUp:
             statKey === "wordsLookedUp"
@@ -218,6 +349,7 @@ export default function HomePage(): React.JSX.Element {
         saveProgress(updated);
 
         if (nextLevelInfo.level > prevLevel) {
+          setLevelUpFrom(prevLevel);
           setLevelUpTarget(nextLevelInfo.level);
         }
 
@@ -413,7 +545,7 @@ export default function HomePage(): React.JSX.Element {
   }, [awardXp, progress.dailyQuest, progress.soundEnabled]);
 
   const handleOpenWordOfDay = useCallback(() => {
-    const word = getWordOfDay();
+    const word = getWordOfDay(undefined, session?.member.grade);
     const dq = ensureToday(progress.dailyQuest);
     if (!dq.wordOfDayDone) {
       setProgress((prev) => {
@@ -431,7 +563,7 @@ export default function HomePage(): React.JSX.Element {
     } else {
       handleSelectWordEntry(word, true);
     }
-  }, [awardXp, handleQuickLookupWordString, handleSelectWordEntry, progress.dailyQuest]);
+  }, [awardXp, handleQuickLookupWordString, handleSelectWordEntry, progress.dailyQuest, session?.member.grade]);
 
   const toggleSound = useCallback(() => {
     setProgress((prev) => {
@@ -467,13 +599,33 @@ export default function HomePage(): React.JSX.Element {
       icon: Bookmark,
       badge: savedWords.length > 0 ? savedWords.length : undefined,
     },
+    { id: "family", label: "Thi Đua", icon: Trophy },
   ];
 
   const equippedOutfit = isOutfitUnlocked(progress.outfit, levelInfo.level)
     ? progress.outfit
     : "captain";
 
+  if (authState === "loading") {
+    return <div className="min-h-screen" />;
+  }
+
+  if (authState === "gate") {
+    return (
+      <FamilyGate
+        onLoggedIn={handleLoggedIn}
+        onGuest={() => {
+          setGuestMode(true);
+          setProgress(loadProgress());
+          setSavedWords(loadSavedWords());
+          setAuthState("ready");
+        }}
+      />
+    );
+  }
+
   return (
+    <LevelContext.Provider value={levelInfo.level}>
     <OutfitContext.Provider value={equippedOutfit}>
     <div className="min-h-screen pb-14">
       {/* Thanh điều hướng nổi Claymorphism */}
@@ -487,10 +639,30 @@ export default function HomePage(): React.JSX.Element {
                 eDict <span className="text-amber-500">Ánh Sao</span>
               </h1>
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                Hải trình Tiếng Anh THCS
+                Hải trình Tiếng Anh cho bé
               </p>
             </div>
           </div>
+
+          {/* Người đang học + nút đổi người */}
+          <button
+            type="button"
+            onClick={() => void handleSwitchLearner()}
+            title={session ? "Đổi người học (đăng xuất)" : "Đăng nhập hồ sơ gia đình"}
+            className="clay-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-slate-800 dark:text-slate-100"
+          >
+            <span className="text-xl">{session?.member.avatar ?? "👤"}</span>
+            <span className="max-w-24 truncate font-extrabold">
+              {session?.member.name ?? "Đăng nhập"}
+            </span>
+            {session ? (
+              <span
+                title={syncState === "error" ? "Chưa lưu được lên máy chủ, sẽ thử lại" : "Đã lưu lên máy chủ"}
+                className={`h-2 w-2 rounded-full ${syncState === "error" ? "bg-rose-500" : syncState === "saving" ? "bg-amber-400" : "bg-emerald-500"}`}
+              />
+            ) : null}
+            <LogOut className="h-3.5 w-3.5 text-slate-400" />
+          </button>
 
           {/* Thanh trạng thái Level 1..100, XP, Streak & Điều khiển */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -570,7 +742,7 @@ export default function HomePage(): React.JSX.Element {
         {/* Thanh Tab Chức Năng */}
         <nav
           aria-label="Điều hướng tính năng chính"
-          className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+          className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7"
         >
           {navItems.map((tab) => {
             const Icon = tab.icon;
@@ -614,6 +786,7 @@ export default function HomePage(): React.JSX.Element {
             onOpenWordOfDay={handleOpenWordOfDay}
             onClaimChest={handleClaimChest}
             onGoTo={(tab) => setActiveTab(tab)}
+            learnerGrade={session?.member.grade}
           />
         ) : null}
 
@@ -634,6 +807,8 @@ export default function HomePage(): React.JSX.Element {
 
         {activeTab === "islands" ? (
           <IslandMapSection
+            key={session?.member.id ?? "guest"}
+            learnerGrade={session?.member.grade}
             islandStars={progress.islandStars}
             onOpenWordInDictionary={(entry) => {
               if (entry.isLite) {
@@ -737,6 +912,13 @@ export default function HomePage(): React.JSX.Element {
             }}
           />
         ) : null}
+        {activeTab === "family" ? (
+          <LeaderboardPanel
+            session={session}
+            progress={progress}
+            onRequireLogin={() => void handleSwitchLearner()}
+          />
+        ) : null}
       </main>
 
       {/* Thông báo +XP lấp lánh góc dưới */}
@@ -765,10 +947,12 @@ export default function HomePage(): React.JSX.Element {
       {/* Modal ăn mừng lên cấp (1..100) kèm nhạc chiến thắng Am-thanh-chien-thang.mp3 */}
       <LevelUpModal
         newLevel={levelUpTarget}
+        prevLevel={levelUpFrom}
         soundEnabled={progress.soundEnabled}
         onClose={() => setLevelUpTarget(null)}
       />
     </div>
     </OutfitContext.Provider>
+    </LevelContext.Provider>
   );
 }

@@ -20,6 +20,7 @@ interface DailyQuestCardProps {
   onOpenWordOfDay: () => void;
   onClaimChest: () => void;
   onGoTo: (tab: "dictionary" | "flashcards" | "games") => void;
+  learnerGrade?: number;
 }
 
 export const DailyQuestCard: React.FC<DailyQuestCardProps> = ({
@@ -27,9 +28,10 @@ export const DailyQuestCard: React.FC<DailyQuestCardProps> = ({
   onOpenWordOfDay,
   onClaimChest,
   onGoTo,
+  learnerGrade,
 }) => {
   const quest = ensureToday(progress.dailyQuest);
-  const wordOfDay = getWordOfDay();
+  const wordOfDay = getWordOfDay(undefined, learnerGrade);
   const allDone = isAllQuestsDone(quest);
   const freezeUsedToday = progress.lastFreezeUsedDate === getTodayIso();
 
@@ -131,6 +133,7 @@ export const DailyQuestCard: React.FC<DailyQuestCardProps> = ({
           </p>
           <div className="mt-1 flex items-center gap-2">
             <span className="text-3xl font-extrabold text-sky-700 dark:text-sky-300">
+              {wordOfDay.emoji && <span className="mr-1.5" aria-hidden="true">{wordOfDay.emoji}</span>}
               {wordOfDay.word}
             </span>
             <button
