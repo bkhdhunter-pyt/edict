@@ -1,0 +1,685 @@
+"use client";
+
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import dynamic from "next/dynamic";
+import {
+  Search,
+  Compass,
+  Layers,
+  Gamepad2,
+  Bot,
+  Bookmark,
+  Flame,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Moon,
+  Sun,
+} from "lucide-react";
+import type {
+  EncouragementQuote,
+  LearnerProgress,
+  SavedWordItem,
+  WordEntry,
+} from "@/types/app";
+import { ENCOURAGEMENT_QUOTES, getRandomQuote } from "@/data/encouragements";
+import { ISLAND_TOPICS, findSeedWord } from "@/data/islands";
+import {
+  calculateLevelInfo,
+  evaluateUnlockedBadges,
+} from "@/features/progression/xpEngine";
+import {
+  exportTreasureBackupCode,
+  getCachedWord,
+  getDefaultProgress,
+  importTreasureBackupCode,
+  loadCustomGeminiKey,
+  loadProgress,
+  loadSavedWords,
+  loadThemeMode,
+  sanitizeGeminiKey,
+  saveCustomGeminiKey,
+  saveProgress,
+  saveSavedWords,
+  saveThemeMode,
+  setCachedWord,
+  updateSrsRating,
+} from "@/lib/storage";
+import { playUiTone } from "@/lib/sound";
+import {
+  EncouragementBeaconCard,
+  WelcomeInspirationModal,
+} from "@/components/EncouragementBeacon";
+import { DictionaryPanel } from "@/features/dictionary/DictionaryPanel";
+import { IslandMapSection } from "@/features/island-map/IslandMapSection";
+import { LevelUpModal } from "@/features/progression/LevelUpModal";
+import StarFoxMascot from "@/components/StarFoxMascot";
+
+const FlashcardDeck3D = dynamic(
+  () => import("@/features/flashcards/FlashcardDeck3D"),
+  {
+    loading: () => (
+      <div className="clay-card p-8 text-center text-sm font-bold text-slate-500">
+        Đang chuẩn bị bộ thẻ lật 3D...
+      </div>
+    ),
+  }
+);
+
+const VocabularyGamesArena = dynamic(
+  () => import("@/features/games/VocabularyGamesArena"),
+  {
+    loading: () => (
+      <div className="clay-card p-8 text-center text-sm font-bold text-slate-500">
+        Đang mở Đấu Trường Săn Sao...
+      </div>
+    ),
+  }
+);
+
+const AiGrammarTutorPanel = dynamic(
+  () =>
+    import("@/features/ai-tutor/AiGrammarTutorPanel").then(
+      (m) => m.AiGrammarTutorPanel
+    ),
+  {
+    loading: () => (
+      <div className="clay-card p-8 text-center text-sm font-bold text-slate-500">
+        Đang kết nối Khoang Hải Đồ Ngữ Pháp AI...
+      </div>
+    ),
+  }
+);
+
+const PersonalNotebookPanel = dynamic(
+  () =>
+    import("@/features/notebook/PersonalNotebookPanel").then(
+      (m) => m.PersonalNotebookPanel
+    ),
+  {
+    loading: () => (
+      <div className="clay-card p-8 text-center text-sm font-bold text-slate-500">
+        Đang mở Sổ Tay Kho Báu...
+      </div>
+    ),
+  }
+);
+
+type NavTab =
+  | "dictionary"
+  | "islands"
+  | "flashcards"
+  | "games"
+  | "tutor"
+  | "notebook";
+
+export default function HomePage(): React.JSX.Element {
+  const [activeTab, setActiveTab] = useState<NavTab>("dictionary");
+  const [progress, setProgress] = useState<LearnerProgress>(getDefaultProgress);
+  const [savedWords, setSavedWords] = useState<SavedWordItem[]>([]);
+  const [customApiKey, setCustomApiKey] = useState("");
+  const [themeMode, setThemeMode] = useState<"light" | "dark">("light");
+
+  // Từ đang xem ở tab Tra Từ
+  const [activeWord, setActiveWord] = useState<WordEntry>(
+    ISLAND_TOPICS[0].words[1] // "curious"
+  );
+  const [seenWordsSession, setSeenWordsSession] = useState<Set<string>>(
+    () => new Set(["curious"])
+  );
+
+  // Deck / Đảo khởi tạo khi chuyển sang Flashcard hoặc Game từ Bản Đồ
+  const [flashcardDeckId, setFlashcardDeckId] = useState<string>(
+    ISLAND_TOPICS[0].id
+  );
+  const [gameIslandId, setGameIslandId] = useState<string>(ISLAND_TOPICS[0].id);
+
+  // Câu nói truyền động lực (từ Encouragement.docx)
+  const [currentQuote, setCurrentQuote] = useState<EncouragementQuote>(
+    ENCOURAGEMENT_QUOTES[0]
+  );
+  const [showWelcomeModal, setShowWelcomeModal] = useState(false);
+
+  // Thông báo cộng XP nổi & Modal Thăng Cấp 1..100
+  const [xpToast, setXpToast] = useState<string | null>(null);
+  const [levelUpTarget, setLevelUpTarget] = useState<number | null>(null);
+
+  useEffect(() => {
+    const loadedProgress = loadProgress();
+    const loadedSaved = loadSavedWords();
+    const loadedKey = loadCustomGeminiKey();
+    const loadedTheme = loadThemeMode();
+
+    setProgress(loadedProgress);
+    setSavedWords(loadedSaved);
+    setCustomApiKey(loadedKey);
+    setThemeMode(loadedTheme);
+    document.documentElement.classList.toggle("dark", loadedTheme === "dark");
+
+    // Chọn ngẫu nhiên 1 trong 100 câu truyền cảm hứng khi mở app
+    setCurrentQuote(getRandomQuote());
+    setShowWelcomeModal(true);
+  }, []);
+
+  const levelInfo = useMemo(
+    () => calculateLevelInfo(progress.xp),
+    [progress.xp]
+  );
+
+  const awardXp = useCallback(
+    (
+      amount: number,
+      reason: string,
+      statKey?:
+        | "wordsLookedUp"
+        | "flashcardsReviewed"
+        | "gamesWon"
+        | "sentencesChecked"
+    ) => {
+      setProgress((prev) => {
+        const prevLevel = calculateLevelInfo(prev.xp).level;
+        const nextXp = prev.xp + amount;
+        const nextLevelInfo = calculateLevelInfo(nextXp);
+
+        const updated: LearnerProgress = {
+          ...prev,
+          xp: nextXp,
+          level: nextLevelInfo.level,
+          wordsLookedUp:
+            statKey === "wordsLookedUp"
+              ? prev.wordsLookedUp + 1
+              : prev.wordsLookedUp,
+          flashcardsReviewed:
+            statKey === "flashcardsReviewed"
+              ? prev.flashcardsReviewed + 1
+              : prev.flashcardsReviewed,
+          gamesWon:
+            statKey === "gamesWon" ? prev.gamesWon + 1 : prev.gamesWon,
+          sentencesChecked:
+            statKey === "sentencesChecked"
+              ? prev.sentencesChecked + 1
+              : prev.sentencesChecked,
+        };
+        updated.unlockedBadges = evaluateUnlockedBadges(updated);
+        saveProgress(updated);
+
+        if (nextLevelInfo.level > prevLevel) {
+          setLevelUpTarget(nextLevelInfo.level);
+        }
+
+        return updated;
+      });
+
+      setXpToast(`+${amount} XP · ${reason}`);
+      setTimeout(() => {
+        setXpToast((curr) => (curr === `+${amount} XP · ${reason}` ? null : curr));
+      }, 2600);
+    },
+    []
+  );
+
+  const handleSelectWordEntry = useCallback(
+    (entry: WordEntry, isNewLookup: boolean) => {
+      setActiveWord(entry);
+      setActiveTab("dictionary");
+
+      const key = entry.word.toLowerCase();
+      if (isNewLookup && !seenWordsSession.has(key)) {
+        setSeenWordsSession((prev) => new Set(prev).add(key));
+        playUiTone("xp", progress.soundEnabled);
+        awardXp(10, `Khám phá từ "${entry.word}"`, "wordsLookedUp");
+      }
+    },
+    [awardXp, progress.soundEnabled, seenWordsSession]
+  );
+
+  const handleQuickLookupWordString = useCallback(
+    async (rawWord: string) => {
+      const clean = rawWord.trim().toLowerCase();
+      if (!clean) return;
+
+      setActiveTab("dictionary");
+      const seed = findSeedWord(clean);
+      if (seed) {
+        handleSelectWordEntry(seed, true);
+        return;
+      }
+
+      const cached = await getCachedWord(clean);
+      if (cached) {
+        handleSelectWordEntry(cached, true);
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/dictionary", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ query: clean, apiKey: customApiKey }),
+        });
+        const data = (await res.json()) as { entry?: WordEntry };
+        if (res.ok && data.entry) {
+          await setCachedWord(data.entry);
+          handleSelectWordEntry(data.entry, true);
+        }
+      } catch {
+        // Nếu chưa có mạng/key thì người dùng vẫn ở tab Dictionary để xem hướng dẫn
+      }
+    },
+    [customApiKey, handleSelectWordEntry]
+  );
+
+  const handleToggleSaveWord = useCallback(
+    (entry: WordEntry) => {
+      setSavedWords((prev) => {
+        const exists = prev.some(
+          (w) => w.entry.word.toLowerCase() === entry.word.toLowerCase()
+        );
+        let next: SavedWordItem[];
+        if (exists) {
+          next = prev.filter(
+            (w) => w.entry.word.toLowerCase() !== entry.word.toLowerCase()
+          );
+        } else {
+          next = [
+            {
+              entry,
+              savedAt: Date.now(),
+              isHard: false,
+              srsStage: 1,
+              nextReviewAt: Date.now() + 6 * 60 * 60 * 1000,
+              reviewCount: 0,
+            },
+            ...prev,
+          ];
+          playUiTone("xp", progress.soundEnabled);
+        }
+        saveSavedWords(next);
+        return next;
+      });
+    },
+    [progress.soundEnabled]
+  );
+
+  const handleToggleHardWord = useCallback((entry: WordEntry) => {
+    setSavedWords((prev) => {
+      const idx = prev.findIndex(
+        (w) => w.entry.word.toLowerCase() === entry.word.toLowerCase()
+      );
+      let next: SavedWordItem[];
+      if (idx >= 0) {
+        next = prev.map((item, i) =>
+          i === idx ? { ...item, isHard: !item.isHard } : item
+        );
+      } else {
+        next = [
+          {
+            entry,
+            savedAt: Date.now(),
+            isHard: true,
+            srsStage: 1,
+            nextReviewAt: Date.now(),
+            reviewCount: 0,
+          },
+          ...prev,
+        ];
+      }
+      saveSavedWords(next);
+      return next;
+    });
+  }, []);
+
+  const handleRateFlashcardWord = useCallback(
+    (entry: WordEntry, rating: "forgot" | "good" | "easy") => {
+      setSavedWords((prev) => {
+        const idx = prev.findIndex(
+          (w) => w.entry.word.toLowerCase() === entry.word.toLowerCase()
+        );
+        let next: SavedWordItem[];
+        if (idx >= 0) {
+          next = prev.map((item, i) =>
+            i === idx ? updateSrsRating(item, rating) : item
+          );
+        } else {
+          const baseItem: SavedWordItem = {
+            entry,
+            savedAt: Date.now(),
+            isHard: rating === "forgot",
+            srsStage: 0,
+            nextReviewAt: Date.now(),
+            reviewCount: 0,
+          };
+          next = [updateSrsRating(baseItem, rating), ...prev];
+        }
+        saveSavedWords(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleCompleteIslandGame = useCallback(
+    (islandId: string, starsEarned: number, xpEarned: number) => {
+      setProgress((prev) => {
+        const currentStars = prev.islandStars[islandId] ?? 0;
+        const updated: LearnerProgress = {
+          ...prev,
+          islandStars: {
+            ...prev.islandStars,
+            [islandId]: Math.max(currentStars, starsEarned),
+          },
+        };
+        saveProgress(updated);
+        return updated;
+      });
+      awardXp(xpEarned, "Hoàn thành thử thách Đấu Trường Mini-Game", "gamesWon");
+    },
+    [awardXp]
+  );
+
+  const toggleSound = useCallback(() => {
+    setProgress((prev) => {
+      const updated = { ...prev, soundEnabled: !prev.soundEnabled };
+      saveProgress(updated);
+      return updated;
+    });
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeMode((prev) => {
+      const next = prev === "light" ? "dark" : "light";
+      saveThemeMode(next);
+      document.documentElement.classList.toggle("dark", next === "dark");
+      return next;
+    });
+  }, []);
+
+  const navItems: Array<{
+    id: NavTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }> = [
+    { id: "dictionary", label: "Tra Từ AI", icon: Search },
+    { id: "islands", label: "Đảo Từ Vựng", icon: Compass },
+    { id: "flashcards", label: "3D Flashcard", icon: Layers },
+    { id: "games", label: "Mini-Game", icon: Gamepad2 },
+    { id: "tutor", label: "Gia Sư AI", icon: Bot },
+    {
+      id: "notebook",
+      label: "Sổ Tay & Cấp Độ",
+      icon: Bookmark,
+      badge: savedWords.length > 0 ? savedWords.length : undefined,
+    },
+  ];
+
+  return (
+    <div className="min-h-screen pb-14">
+      {/* Thanh điều hướng nổi Claymorphism */}
+      <header className="sticky top-3 z-40 mx-auto max-w-6xl px-3 sm:px-5">
+        <div className="clay-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+          {/* Thương hiệu & Linh vật */}
+          <div className="flex items-center gap-2.5">
+            <StarFoxMascot mood="happy" size={46} />
+            <div>
+              <h1 className="text-lg font-extrabold leading-tight text-sky-700 dark:text-sky-300 sm:text-xl">
+                eDict <span className="text-amber-500">Ánh Sao</span>
+              </h1>
+              <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                Hải trình Tiếng Anh THCS
+              </p>
+            </div>
+          </div>
+
+          {/* Thanh trạng thái Level 1..100, XP, Streak & Điều khiển */}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            {/* Chuỗi ngày học Streak */}
+            <div
+              title="Chuỗi ngày học liên tiếp"
+              className="inline-flex items-center gap-1 rounded-2xl border-2 border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-extrabold text-orange-800 dark:border-orange-800/60 dark:bg-orange-950/40 dark:text-orange-300"
+            >
+              <Flame className="h-4 w-4 fill-orange-500 text-orange-500" />
+              <span>{progress.streakDays} ngày</span>
+            </div>
+
+            {/* Cấp độ 1..100 & Thanh tiến trình XP */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("notebook")}
+              title="Xem chi tiết lộ trình 100 Level & Huy hiệu"
+              className="cursor-pointer rounded-2xl border-2 border-amber-300 bg-amber-50/90 px-3.5 py-1.5 text-left transition hover:brightness-105 dark:border-amber-500/40 dark:bg-amber-950/30"
+            >
+              <div className="flex items-center justify-between gap-3 text-xs font-extrabold text-amber-950 dark:text-amber-200">
+                <span className="inline-flex items-center gap-1">
+                  <Sparkles className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300" />
+                  Lv.{levelInfo.level}/100
+                </span>
+                <span className="text-[11px] text-sky-800 dark:text-sky-300">
+                  {levelInfo.level >= 100
+                    ? "MAX"
+                    : `${levelInfo.currentLevelXp}/${levelInfo.xpNeededForNext} XP`}
+                </span>
+              </div>
+              <div className="mt-1 h-2 w-28 overflow-hidden rounded-full bg-amber-200/70 dark:bg-slate-800 sm:w-36">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-500 to-sky-500 transition-all duration-300"
+                  style={{ width: `${levelInfo.progressPercent}%` }}
+                />
+              </div>
+            </button>
+
+            {/* Bật / Tắt Âm Thanh */}
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label={
+                progress.soundEnabled ? "Tắt hiệu ứng âm thanh" : "Bật hiệu ứng âm thanh"
+              }
+              title={
+                progress.soundEnabled
+                  ? "Âm thanh đang BẬT (nhạc chiến thắng khi lên Level)"
+                  : "Âm thanh đang TẮT"
+              }
+              className="clay-btn-ghost flex h-10 w-10 items-center justify-center text-slate-700 dark:text-slate-200"
+            >
+              {progress.soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-slate-400" />
+              )}
+            </button>
+
+            {/* Đổi giao diện Sáng / Đêm Đầy Sao */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Chuyển chế độ Sáng / Đêm Đầy Sao"
+              title="Chuyển chế độ Sáng / Đêm Đầy Sao"
+              className="clay-btn-ghost flex h-10 w-10 items-center justify-center text-slate-700 dark:text-slate-200"
+            >
+              {themeMode === "dark" ? (
+                <Sun className="h-4 w-4 text-amber-400" />
+              ) : (
+                <Moon className="h-4 w-4 text-indigo-600" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Thanh Tab Chức Năng */}
+        <nav
+          aria-label="Điều hướng tính năng chính"
+          className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+        >
+          {navItems.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex h-11 items-center justify-center gap-1.5 px-3 text-xs sm:text-sm ${
+                  active
+                    ? "clay-btn-primary"
+                    : "clay-btn-ghost text-slate-700 dark:text-slate-200"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{tab.label}</span>
+                {tab.badge !== undefined ? (
+                  <span className="rounded-full bg-amber-300 px-2 py-0.5 text-[11px] font-extrabold text-slate-900">
+                    {tab.badge}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      {/* Khối nội dung chính */}
+      <main className="mx-auto mt-5 max-w-6xl space-y-6 px-3 sm:px-5">
+        {/* Góc Hải Đăng Truyền Cảm Hứng cố định hài hòa đầu trang */}
+        <EncouragementBeaconCard
+          quote={currentQuote}
+          onNextQuote={() => setCurrentQuote(getRandomQuote(currentQuote.id))}
+          onSelectWord={(w) => void handleQuickLookupWordString(w)}
+        />
+
+        {/* Chuyển đổi màn hình theo Tab */}
+        {activeTab === "dictionary" ? (
+          <DictionaryPanel
+            activeWord={activeWord}
+            onSelectWordEntry={handleSelectWordEntry}
+            savedWords={savedWords}
+            onToggleSaveWord={handleToggleSaveWord}
+            onToggleHardWord={handleToggleHardWord}
+            customApiKey={customApiKey}
+            onOpenSettings={() => setActiveTab("notebook")}
+            soundEnabled={progress.soundEnabled}
+            onEarnXp={(amt, reason, key) => awardXp(amt, reason, key)}
+          />
+        ) : null}
+
+        {activeTab === "islands" ? (
+          <IslandMapSection
+            islandStars={progress.islandStars}
+            onOpenWordInDictionary={(entry) =>
+              handleSelectWordEntry(entry, true)
+            }
+            onStartIslandFlashcards={(islandId) => {
+              setFlashcardDeckId(islandId);
+              setActiveTab("flashcards");
+            }}
+            onStartIslandGame={(islandId) => {
+              setGameIslandId(islandId);
+              setActiveTab("games");
+            }}
+          />
+        ) : null}
+
+        {activeTab === "flashcards" ? (
+          <FlashcardDeck3D
+            initialDeckId={flashcardDeckId}
+            savedWords={savedWords}
+            onRateWord={handleRateFlashcardWord}
+            soundEnabled={progress.soundEnabled}
+            onEarnXp={(amt, reason, key) => awardXp(amt, reason, key)}
+          />
+        ) : null}
+
+        {activeTab === "games" ? (
+          <VocabularyGamesArena
+            initialIslandId={gameIslandId}
+            soundEnabled={progress.soundEnabled}
+            onCompleteIslandGame={handleCompleteIslandGame}
+          />
+        ) : null}
+
+        {activeTab === "tutor" ? (
+          <AiGrammarTutorPanel
+            customApiKey={customApiKey}
+            onOpenSettings={() => setActiveTab("notebook")}
+            soundEnabled={progress.soundEnabled}
+            onEarnXp={(amt, reason) => awardXp(amt, reason)}
+          />
+        ) : null}
+
+        {activeTab === "notebook" ? (
+          <PersonalNotebookPanel
+            progress={progress}
+            levelInfo={levelInfo}
+            savedWords={savedWords}
+            customApiKey={customApiKey}
+            onSaveCustomApiKey={(k) => {
+              const cleaned = sanitizeGeminiKey(k);
+              saveCustomGeminiKey(cleaned);
+              setCustomApiKey(cleaned);
+            }}
+            onUpdateExplorerName={(name) => {
+              setProgress((prev) => {
+                const updated = { ...prev, explorerName: name };
+                saveProgress(updated);
+                return updated;
+              });
+            }}
+            onOpenWordInDictionary={(entry) =>
+              handleSelectWordEntry(entry, false)
+            }
+            onToggleHardWord={handleToggleHardWord}
+            onRemoveSavedWord={(word) => {
+              setSavedWords((prev) => {
+                const next = prev.filter(
+                  (w) => w.entry.word.toLowerCase() !== word.toLowerCase()
+                );
+                saveSavedWords(next);
+                return next;
+              });
+            }}
+            onExportBackup={() =>
+              exportTreasureBackupCode(progress, savedWords)
+            }
+            onImportBackup={(code) => {
+              const restored = importTreasureBackupCode(code);
+              setProgress(restored.progress);
+              setSavedWords(restored.savedWords);
+            }}
+          />
+        ) : null}
+      </main>
+
+      {/* Thông báo +XP lấp lánh góc dưới */}
+      {xpToast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-2xl border-2 border-amber-400 bg-amber-300 px-4 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg"
+        >
+          <Sparkles className="h-4 w-4 text-amber-800" />
+          <span>{xpToast}</span>
+        </div>
+      ) : null}
+
+      {/* Hộp thoại chào mừng truyền cảm hứng khi mở ứng dụng */}
+      <WelcomeInspirationModal
+        quote={currentQuote}
+        explorerName={progress.explorerName}
+        level={levelInfo.level}
+        isOpen={showWelcomeModal}
+        onClose={() => setShowWelcomeModal(false)}
+        onNextQuote={() => setCurrentQuote(getRandomQuote(currentQuote.id))}
+        onSelectWord={(w) => void handleQuickLookupWordString(w)}
+      />
+
+      {/* Modal ăn mừng lên cấp (1..100) kèm nhạc chiến thắng Am-thanh-chien-thang.mp3 */}
+      <LevelUpModal
+        newLevel={levelUpTarget}
+        soundEnabled={progress.soundEnabled}
+        onClose={() => setLevelUpTarget(null)}
+      />
+    </div>
+  );
+}
