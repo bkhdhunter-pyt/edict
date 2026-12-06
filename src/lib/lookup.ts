@@ -40,7 +40,8 @@ async function lookupWordInner(
   if (!query) return { error: "Bạn hãy nhập một từ nhé!" };
 
   const seed = findSeedWord(query);
-  if (seed && !seed.isLite) return { entry: seed };
+  // Bé tiểu học: lời giải có sẵn viết cho cấp 2 → ưu tiên bản AI viết riêng cho bé
+  if (seed && !seed.isLite && !primary) return { entry: seed };
 
   const cached = await getCachedWord(query, primary);
   if (cached) return { entry: cached };
@@ -59,12 +60,18 @@ async function lookupWordInner(
     };
     if (res.ok && data.entry) {
       if (data.source === "gemini") {
-        const enriched = { ...data.entry, topicId: seed?.topicId };
+        const enriched: WordEntry = { ...data.entry, topicId: seed?.topicId };
         delete enriched.isLite;
+        if (primary) enriched.forPrimary = true;
+        else delete enriched.forPrimary;
         await setCachedWord(enriched, primary);
         return { entry: enriched };
       }
-      return { entry: data.entry, offlineLite: Boolean(data.entry.isLite) };
+      return {
+        entry: data.entry,
+        // Bé tiểu học mà AI chưa trả lời: đang xem tạm bản có sẵn
+        offlineLite: Boolean(data.entry.isLite) || primary,
+      };
     }
     if (seed) return { entry: seed, offlineLite: true };
     return {

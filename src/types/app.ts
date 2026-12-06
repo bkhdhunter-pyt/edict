@@ -39,6 +39,8 @@ export interface WordEntry {
   isLite?: boolean;
   /** Hình minh hoạ emoji (từ vựng tiểu học) */
   emoji?: string;
+  /** Lời giải do AI viết riêng cho bé tiểu học (lớp 3–5) */
+  forPrimary?: boolean;
 }
 
 export interface IslandTopic {

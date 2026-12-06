@@ -1,5 +1,6 @@
 "use client";
 
+import { needsKidVersion, isPrimaryGrade } from "@/lib/audience";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -391,6 +392,27 @@ export default function HomePage(): React.JSX.Element {
     [customApiKey, handleSelectWordEntry, session?.member.grade]
   );
 
+  /** Mở một từ: bé tiểu học gặp lời giải viết cho cấp 2 thì nhờ AI viết lại bản dễ hiểu */
+  const handleOpenEntry = useCallback(
+    (entry: WordEntry, isNewLookup: boolean) => {
+      if (entry.isLite || needsKidVersion(entry, session?.member.grade)) {
+        void handleQuickLookupWordString(entry.word);
+      } else {
+        handleSelectWordEntry(entry, isNewLookup);
+      }
+    },
+    [handleQuickLookupWordString, handleSelectWordEntry, session?.member.grade]
+  );
+
+  // Bé tiểu học: thẻ từ mở sẵn là "Từ của ngày" theo lớp (thay cho "curious" của cấp 2)
+  useEffect(() => {
+    const grade = session?.member.grade;
+    if (!isPrimaryGrade(grade)) return;
+    setActiveWord((prev) =>
+      prev.word === "curious" && !prev.forPrimary ? getWordOfDay(undefined, grade) : prev
+    );
+  }, [session?.member.grade]);
+
   const handleToggleSaveWord = useCallback(
     (entry: WordEntry) => {
       setSavedWords((prev) => {
@@ -558,12 +580,8 @@ export default function HomePage(): React.JSX.Element {
       });
       awardXp(WORD_OF_DAY_XP, "Học Từ Của Ngày");
     }
-    if (word.isLite) {
-      void handleQuickLookupWordString(word.word);
-    } else {
-      handleSelectWordEntry(word, true);
-    }
-  }, [awardXp, handleQuickLookupWordString, handleSelectWordEntry, progress.dailyQuest, session?.member.grade]);
+    handleOpenEntry(word, true);
+  }, [awardXp, handleOpenEntry, progress.dailyQuest, session?.member.grade]);
 
   const toggleSound = useCallback(() => {
     setProgress((prev) => {
@@ -811,13 +829,7 @@ export default function HomePage(): React.JSX.Element {
             key={session?.member.id ?? "guest"}
             learnerGrade={session?.member.grade}
             islandStars={progress.islandStars}
-            onOpenWordInDictionary={(entry) => {
-              if (entry.isLite) {
-                void handleQuickLookupWordString(entry.word);
-              } else {
-                handleSelectWordEntry(entry, true);
-              }
-            }}
+            onOpenWordInDictionary={(entry) => handleOpenEntry(entry, true)}
             onStartIslandFlashcards={(islandId) => {
               setFlashcardDeckId(islandId);
               setActiveTab("flashcards");
@@ -891,9 +903,7 @@ export default function HomePage(): React.JSX.Element {
                 return updated;
               });
             }}
-            onOpenWordInDictionary={(entry) =>
-              handleSelectWordEntry(entry, false)
-            }
+            onOpenWordInDictionary={(entry) => handleOpenEntry(entry, false)}
             onToggleHardWord={handleToggleHardWord}
             onRemoveSavedWord={(word) => {
               setSavedWords((prev) => {

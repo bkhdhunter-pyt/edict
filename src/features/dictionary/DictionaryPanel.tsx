@@ -22,6 +22,7 @@ import type {
 } from "@/types/app";
 import { ALL_SEED_WORDS, SGK_UNITS, findSeedWord } from "@/data/islands";
 import { getTodayIso } from "@/lib/storage";
+import { needsKidVersion } from "@/lib/audience";
 import { lookupWord } from "@/lib/lookup";
 import { speakEnglishText, playUiTone } from "@/lib/sound";
 import { PronunciationPractice } from "@/features/pronunciation/PronunciationPractice";
@@ -136,7 +137,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
 
       // Tra theo thứ tự: từ có sẵn → bộ nhớ đệm → Gemini AI → bản rút gọn
       const seed = findSeedWord(target);
-      const instant = seed && !seed.isLite;
+      const instant = seed && !seed.isLite && !isPrimary;
       if (!instant) setIsLoading(true);
       try {
         const result = await lookupWord(target, customApiKey, learnerGrade);
@@ -150,14 +151,16 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
         setQuery("");
         if (result.offlineLite) {
           setErrorMessage(
-            "Cáo Sao AI chưa trả lời được (kiểm tra mạng hoặc API Key). Em vẫn học được bản ngắn gọn của từ này nhé!"
+            result.entry.isLite
+              ? "Cáo Sao AI chưa trả lời được (kiểm tra mạng hoặc API Key). Em vẫn học được bản ngắn gọn của từ này nhé!"
+              : "Cáo Sao AI chưa trả lời được nên em đang xem lời giải dành cho anh chị cấp 2. Lát nữa bấm \"Giải thích dễ hơn\" để thử lại nhé!"
           );
         }
       } finally {
         setIsLoading(false);
       }
     },
-    [customApiKey, learnerGrade, onSelectWordEntry, soundEnabled]
+    [customApiKey, isPrimary, learnerGrade, onSelectWordEntry, soundEnabled]
   );
 
   const handleFormSubmit = useCallback(
@@ -301,7 +304,11 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
                   key={item.word}
                   type="button"
                   onClick={() => {
-                    onSelectWordEntry(item, true);
+                    if (item.isLite || needsKidVersion(item, learnerGrade)) {
+                      void executeLookup(item.word);
+                    } else {
+                      onSelectWordEntry(item, true);
+                    }
                     setQuery("");
                   }}
                   className="cursor-pointer rounded-xl bg-sky-100 px-3 py-1 text-xs font-bold text-sky-900 transition hover:bg-amber-200 dark:bg-sky-900/60 dark:text-sky-200 dark:hover:bg-amber-500/30"
@@ -422,10 +429,12 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
           </div>
         </div>
 
-        {activeWord.isLite ? (
+        {activeWord.isLite || needsKidVersion(activeWord, learnerGrade) ? (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/80 p-4 dark:border-sky-700 dark:bg-sky-950/30">
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-              Từ này đang ở dạng ngắn gọn. Nhờ Cáo Sao AI bổ sung giải thích, từ đồng nghĩa, họ từ và mẹo nhớ nhé!
+              {activeWord.isLite
+                ? "Từ này đang ở dạng ngắn gọn. Nhờ Cáo Sao AI bổ sung giải thích, từ đồng nghĩa, họ từ và mẹo nhớ nhé!"
+                : "Lời giải này viết cho anh chị cấp 2. Nhờ Cáo Sao giải thích lại thật dễ hiểu cho em nhé!"}
             </p>
             <button
               type="button"
@@ -438,7 +447,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
-              <span>Học sâu với AI</span>
+              <span>{activeWord.isLite ? "Học sâu với AI" : "Giải thích dễ hơn"}</span>
             </button>
           </div>
         ) : null}

@@ -12,6 +12,17 @@ export function isPrimaryGrade(grade?: number): boolean {
   return grade !== undefined && grade <= 5;
 }
 
+/**
+ * Từ có lời giải đầy đủ nhưng viết cho học sinh cấp 2 (240 từ trên các đảo, từ tra trước đó)
+ * → với bé tiểu học nên nhờ AI viết lại bản dễ hiểu hơn.
+ */
+export function needsKidVersion(
+  entry: { isLite?: boolean; forPrimary?: boolean },
+  grade?: number
+): boolean {
+  return isPrimaryGrade(grade) && !entry.isLite && !entry.forPrimary;
+}
+
 /** "học sinh lớp 3 (khoảng 8 tuổi)" hoặc "học sinh cấp 2" */
 export function learnerLabel(grade?: number): string {
   if (grade === undefined) return "học sinh cấp 2";
