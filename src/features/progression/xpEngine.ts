@@ -178,6 +178,21 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
     descriptionVi: "Duy trì chuỗi 3 ngày học liên tiếp.",
   },
   {
+    id: "boss-slayer",
+    nameVi: "Kiếm Sĩ Hạ Boss",
+    descriptionVi: "Hạ gục Boss đầu tiên trong Đấu Trường.",
+  },
+  {
+    id: "boss-master",
+    nameVi: "Vua Săn Boss",
+    descriptionVi: "Hạ gục Boss ở 5 hòn đảo hoặc bài học khác nhau.",
+  },
+  {
+    id: "streak-7",
+    nameVi: "Ngọn Đuốc Một Tuần",
+    descriptionVi: "Duy trì chuỗi 7 ngày học liên tiếp.",
+  },
+  {
     id: "level-10",
     nameVi: "Hoa Tiêu Cấp 10",
     descriptionVi: "Chạm mốc Level 10 trên hành trình 100 cấp độ.",
@@ -202,6 +217,9 @@ export function evaluateUnlockedBadges(progress: LearnerProgress): string[] {
   if (progress.gamesWon >= 1) badges.add("game-champion");
   if (progress.sentencesChecked >= 1) badges.add("sentence-builder");
   if (progress.streakDays >= 3) badges.add("streak-3");
+  if ((progress.bossDefeated?.length ?? 0) >= 1) badges.add("boss-slayer");
+  if ((progress.bossDefeated?.length ?? 0) >= 5) badges.add("boss-master");
+  if (progress.streakDays >= 7) badges.add("streak-7");
   if (progress.level >= 10) badges.add("level-10");
   if (progress.level >= 50) badges.add("level-50");
   if (progress.level >= 100) badges.add("level-100");

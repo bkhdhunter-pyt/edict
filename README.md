@@ -5,10 +5,14 @@ Web app tra từ điển tiếng Anh AI và chinh phục tiếng Anh theo chủ 
 ## Tính năng nổi bật
 
 - **Tra từ điển AI (`gemini-3.8-flash` qua `@google/genai`)**: Hỗ trợ tra cả tiếng Anh lẫn tiếng Việt, cung cấp phiên âm IPA Anh–Anh / Anh–Mỹ, giải nghĩa gần gũi lứa tuổi cấp 2, câu ví dụ song ngữ, từ đồng nghĩa/trái nghĩa, họ từ và mẹo nhớ nhanh.
-- **Bản Đồ Quần Đảo Từ Vựng (CEFR A1–B1)**: 7 hòn đảo chủ đề thông dụng (Trường lớp, Gia đình, Thiên nhiên, Khoa học, Thể thao, Ẩm thực, Du lịch & Ước mơ) sẵn sàng học ngay không cần chờ mạng.
+- **Bản Đồ Quần Đảo Từ Vựng (CEFR A1–B1)**: 8 hòn đảo chủ đề (~30 từ/đảo) sẵn sàng học ngay không cần chờ mạng.
+- **Học theo SGK Global Success lớp 6–9**: 48 Unit, mỗi Unit 10 từ trọng tâm theo chủ đề bài học; dùng được cho Flashcard, Mini-Game và Đấu Boss. Từ ở dạng ngắn gọn có nút "Học sâu với AI" để bổ sung đồng nghĩa, họ từ, mẹo nhớ.
+- **Nhiệm Vụ Hôm Nay & Từ Của Ngày**: 3 nhiệm vụ mỗi ngày, mở Rương Kho Báu nhận XP và "Băng Giữ Lửa" tự bảo vệ chuỗi ngày học khi lỡ quên.
+- **Đấu Boss**: mỗi đảo/Unit có một Boss — trả lời đúng để trừ máu Boss, sai mất tim; combo 3 câu đúng tung đòn chí mạng.
+- **Tủ Đồ Cáo Sao & Ảnh Thành Tích**: 8 trang phục mở khoá theo Level, tải ảnh thẻ thành tích (PNG) về máy.
 - **Luyện Nghe & Chấm Điểm Phát Âm**: Đọc mẫu giọng chuẩn UK/US và chấm sao giọng đọc trực tiếp bằng Web Speech API.
 - **3D Flashcard & Ôn Tập Ngắt Quãng (SRS)**: Hiệu ứng lật thẻ 3D mượt mà, tự động lên lịch nhắc ôn từ sắp quên.
-- **Đấu Trường Mini-Game Săn Sao**: *Trắc Nghiệm Tia Chớp* (kèm điền từ vào câu) và *Ghép Cặp Sao Biển*.
+- **Đấu Trường Mini-Game Săn Sao**: *Trắc Nghiệm Tia Chớp* (10 câu/lượt, kèm điền từ vào câu), *Ghép Cặp Sao Biển* và *Đấu Boss*.
 - **Gia Sư Ngữ Pháp AI & Chấm Câu Tự Đặt**: Chấm điểm câu tiếng Anh học sinh tự viết và giải thích mọi chủ điểm ngữ pháp cấp 2.
 - **Hệ thống 100 Level & Nhạc Chiến Thắng**: Tích lũy XP qua mọi hoạt động học tập, thăng cấp từ Level 1 tới Level 100 kèm pháo giấy và âm thanh chiến thắng (`/audio/victory.mp3`).
 - **100 Câu Truyền Cảm Hứng Song Ngữ**: Trích xuất trọn bộ từ `Encouragement.docx`, hiển thị khi mở app và tại Góc Hải Đăng Truyền Lửa (cho phép bấm trực tiếp vào từ bất kỳ trong câu nói để tra nghĩa).

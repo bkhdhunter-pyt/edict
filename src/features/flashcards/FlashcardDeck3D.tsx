@@ -10,7 +10,7 @@ import {
   RefreshCcw,
 } from "lucide-react";
 import type { SavedWordItem, WordEntry } from "@/types/app";
-import { ISLAND_TOPICS } from "@/data/islands";
+import { ISLAND_TOPICS, SGK_UNITS, findDeck } from "@/data/islands";
 import { playUiTone, speakEnglishText } from "@/lib/sound";
 
 interface FlashcardDeck3DProps {
@@ -58,8 +58,7 @@ export const FlashcardDeck3D: React.FC<FlashcardDeck3DProps> = ({
         ? savedWords.map((w) => w.entry)
         : ISLAND_TOPICS[0].words;
     }
-    const island = ISLAND_TOPICS.find((isl) => isl.id === selectedDeck);
-    return island ? island.words : ISLAND_TOPICS[0].words;
+    return findDeck(selectedDeck).words;
   }, [selectedDeck, dueSrsWords, savedWords]);
 
   const currentCard = deckWords[cardIndex] ?? deckWords[0];
@@ -132,10 +131,21 @@ export const FlashcardDeck3D: React.FC<FlashcardDeck3DProps> = ({
               <option value="notebook">
                 Sổ Tay Kho Báu của em ({savedWords.length} từ)
               </option>
-              {ISLAND_TOPICS.map((isl) => (
-                <option key={isl.id} value={isl.id}>
-                  {isl.nameVi} ({isl.cefr})
-                </option>
+              <optgroup label="Đảo chủ đề">
+                {ISLAND_TOPICS.map((isl) => (
+                  <option key={isl.id} value={isl.id}>
+                    {isl.nameVi} ({isl.cefr})
+                  </option>
+                ))}
+              </optgroup>
+              {[6, 7, 8, 9].map((g) => (
+                <optgroup key={g} label={`SGK Lớp ${g}`}>
+                  {SGK_UNITS.filter((u) => u.grade === g).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      Unit {u.unitNo}: {u.nameEn}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>

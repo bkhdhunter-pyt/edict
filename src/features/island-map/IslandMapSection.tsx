@@ -17,7 +17,7 @@ import {
   Volume2,
 } from "lucide-react";
 import type { CefrLevel, IslandTopic, WordEntry } from "@/types/app";
-import { ISLAND_TOPICS } from "@/data/islands";
+import { ISLAND_TOPICS, SGK_UNITS, findDeck } from "@/data/islands";
 import { speakEnglishText } from "@/lib/sound";
 
 interface IslandMapSectionProps {
@@ -95,6 +95,8 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
   onStartIslandGame,
 }) => {
   const [cefrFilter, setCefrFilter] = useState<"ALL" | CefrLevel>("ALL");
+  const [viewMode, setViewMode] = useState<"islands" | "sgk">("islands");
+  const [sgkGrade, setSgkGrade] = useState<number>(6);
   const [selectedIslandId, setSelectedIslandId] = useState<string>(
     ISLAND_TOPICS[0].id
   );
@@ -104,13 +106,116 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
       ? ISLAND_TOPICS
       : ISLAND_TOPICS.filter((isl) => isl.cefr === cefrFilter);
 
-  const currentIsland =
-    ISLAND_TOPICS.find((isl) => isl.id === selectedIslandId) ??
-    ISLAND_TOPICS[0];
+  const currentIsland = findDeck(selectedIslandId);
+  const gradeUnits = SGK_UNITS.filter((u) => u.grade === sgkGrade);
 
   return (
     <div className="space-y-6">
-      {/* Đầu trang Bản Đồ Hải Trình */}
+      {/* Chuyển chế độ: Đảo chủ đề / Theo SGK */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setViewMode("islands")}
+          className={
+            viewMode === "islands"
+              ? "clay-btn-primary px-5 py-2.5 text-sm"
+              : "clay-btn-ghost px-5 py-2.5 text-sm text-slate-700 dark:text-slate-200"
+          }
+        >
+          🏝️ Đảo chủ đề
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setViewMode("sgk");
+            const first = SGK_UNITS.find((u) => u.grade === sgkGrade);
+            if (first) setSelectedIslandId(first.id);
+          }}
+          className={
+            viewMode === "sgk"
+              ? "clay-btn-primary px-5 py-2.5 text-sm"
+              : "clay-btn-ghost px-5 py-2.5 text-sm text-slate-700 dark:text-slate-200"
+          }
+        >
+          📘 Học theo SGK Global Success
+        </button>
+      </div>
+
+      {viewMode === "sgk" ? (
+        <div className="clay-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                Từ Vựng Theo Bài Học Trên Lớp
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Chọn lớp và Unit đang học ở trường để ôn từ trọng tâm, lật thẻ và chơi game ngay!
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[6, 7, 8, 9].map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => {
+                    setSgkGrade(g);
+                    const first = SGK_UNITS.find((u) => u.grade === g);
+                    if (first) setSelectedIslandId(first.id);
+                  }}
+                  className={
+                    sgkGrade === g
+                      ? "clay-btn-gold px-4 py-2 text-xs"
+                      : "clay-btn-ghost px-4 py-2 text-xs text-slate-700 dark:text-slate-200"
+                  }
+                >
+                  Lớp {g}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {gradeUnits.map((unit) => {
+              const stars = islandStars[unit.id] ?? 0;
+              const isSelected = unit.id === currentIsland.id;
+              return (
+                <button
+                  key={unit.id}
+                  type="button"
+                  onClick={() => setSelectedIslandId(unit.id)}
+                  className={`clay-card cursor-pointer p-3.5 text-left ${
+                    isSelected ? "ring-4 ring-amber-400/70 border-amber-400" : ""
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-sky-700 dark:text-sky-300">
+                      Unit {unit.unitNo}
+                    </span>
+                    <span className="flex">
+                      {[1, 2, 3].map((st) => (
+                        <Star
+                          key={st}
+                          className={`h-3.5 w-3.5 ${
+                            st <= stars
+                              ? "fill-amber-400 text-amber-500"
+                              : "text-slate-300 dark:text-slate-600"
+                          }`}
+                        />
+                      ))}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
+                    {unit.nameEn}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {unit.nameVi.split(": ")[1]} · {unit.words.length} từ
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
       <div className="clay-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -210,6 +315,8 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
         </div>
       </div>
 
+      )}
+
       {/* Chi tiết Kho Báu Từ Vựng Của Hòn Đảo Đang Chọn */}
       <div className="clay-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-sky-100 pb-4 dark:border-slate-800">
@@ -218,7 +325,7 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
               Đang Neo Đậu Tại
             </span>
             <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-              {currentIsland.nameVi} ({currentIsland.cefr})
+              {currentIsland.nameVi} ({currentIsland.cefr} · {currentIsland.words.length} từ)
             </h3>
           </div>
 
@@ -229,7 +336,7 @@ export const IslandMapSection: React.FC<IslandMapSectionProps> = ({
               className="clay-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
             >
               <Layers className="h-4 w-4" />
-              <span>Lật Thẻ 3D Đảo Này</span>
+              <span>Lật Thẻ 3D</span>
             </button>
 
             <button

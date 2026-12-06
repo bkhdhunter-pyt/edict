@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  DailyQuestState,
   LearnerProgress,
   SavedWordItem,
   WordEntry,
@@ -14,12 +15,13 @@ const PROGRESS_KEY = "edict_learner_progress_v1";
 const SAVED_WORDS_KEY = "edict_saved_words_v1";
 const CUSTOM_API_KEY = "edict_custom_gemini_key_v1";
 const THEME_KEY = "edict_theme_mode_v1";
+const WELCOME_DATE_KEY = "edict_welcome_shown_date_v1";
 
 const IDB_NAME = "edict_starlight_db";
 const IDB_VERSION = 1;
 const WORD_CACHE_STORE = "word_cache";
 
-function getTodayIso(): string {
+export function getTodayIso(): string {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
@@ -36,6 +38,23 @@ function getYesterdayIso(): string {
   return `${y}-${m}-${day}`;
 }
 
+function daysBetween(fromIso: string, toIso: string): number {
+  const a = new Date(`${fromIso}T00:00:00`);
+  const b = new Date(`${toIso}T00:00:00`);
+  return Math.round((b.getTime() - a.getTime()) / (24 * 60 * 60 * 1000));
+}
+
+export function freshDailyQuest(date: string = getTodayIso()): DailyQuestState {
+  return {
+    date,
+    lookups: 0,
+    flashcards: 0,
+    games: 0,
+    chestClaimed: false,
+    wordOfDayDone: false,
+  };
+}
+
 export function getDefaultProgress(): LearnerProgress {
   return {
     explorerName: "Nhà Thám Hiểm Nhí",
@@ -50,6 +69,10 @@ export function getDefaultProgress(): LearnerProgress {
     soundEnabled: true,
     islandStars: {},
     unlockedBadges: [],
+    dailyQuest: freshDailyQuest(),
+    streakFreezes: 1,
+    bossDefeated: [],
+    outfit: "captain",
   };
 }
 
@@ -68,14 +91,29 @@ export function loadProgress(): LearnerProgress {
 
     let streakDays = parsed.streakDays ?? 1;
     const lastDate = parsed.lastActiveDate ?? today;
+    let streakFreezes = parsed.streakFreezes ?? 1;
+    let lastFreezeUsedDate = parsed.lastFreezeUsedDate;
 
     if (lastDate !== today) {
       if (lastDate === yesterday) {
         streakDays += 1;
       } else {
-        streakDays = 1;
+        // Lỡ quên học vài ngày: dùng Băng Giữ Lửa để giữ chuỗi nếu đủ
+        const missedDays = daysBetween(lastDate, today) - 1;
+        if (missedDays > 0 && streakFreezes >= missedDays) {
+          streakFreezes -= missedDays;
+          streakDays += 1;
+          lastFreezeUsedDate = today;
+        } else {
+          streakDays = 1;
+        }
       }
     }
+
+    const dailyQuest =
+      parsed.dailyQuest && parsed.dailyQuest.date === today
+        ? parsed.dailyQuest
+        : freshDailyQuest(today);
 
     const xp = Math.max(0, parsed.xp ?? 0);
     const levelInfo = calculateLevelInfo(xp);
@@ -93,6 +131,11 @@ export function loadProgress(): LearnerProgress {
       soundEnabled: parsed.soundEnabled ?? true,
       islandStars: parsed.islandStars ?? {},
       unlockedBadges: parsed.unlockedBadges ?? [],
+      dailyQuest,
+      streakFreezes,
+      lastFreezeUsedDate,
+      bossDefeated: parsed.bossDefeated ?? [],
+      outfit: parsed.outfit ?? "captain",
     };
     merged.unlockedBadges = evaluateUnlockedBadges(merged);
     saveProgress(merged);
@@ -324,4 +367,18 @@ export function importTreasureBackupCode(code: string): {
     progress: restoredProgress,
     savedWords: restoredWords,
   };
+}
+
+/* ---------------- Bảng chào mừng: chỉ hiện 1 lần mỗi ngày ---------------- */
+
+export function shouldShowWelcomeToday(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const today = getTodayIso();
+    if (window.localStorage.getItem(WELCOME_DATE_KEY) === today) return false;
+    window.localStorage.setItem(WELCOME_DATE_KEY, today);
+    return true;
+  } catch {
+    return true;
+  }
 }

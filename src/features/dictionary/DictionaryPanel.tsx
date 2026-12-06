@@ -21,7 +21,7 @@ import type {
   WordEntry,
 } from "@/types/app";
 import { ALL_SEED_WORDS, findSeedWord } from "@/data/islands";
-import { getCachedWord, setCachedWord } from "@/lib/storage";
+import { lookupWord } from "@/lib/lookup";
 import { speakEnglishText, playUiTone } from "@/lib/sound";
 import { PronunciationPractice } from "@/features/pronunciation/PronunciationPractice";
 import StarFoxMascot from "@/components/StarFoxMascot";
@@ -84,11 +84,15 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
   const matchingSuggestions = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
     if (!trimmed) return [];
-    return ALL_SEED_WORDS.filter(
-      (w) =>
-        w.word.toLowerCase().includes(trimmed) ||
-        w.meaningVi.toLowerCase().includes(trimmed)
-    ).slice(0, 6);
+    const seen = new Set<string>();
+    return ALL_SEED_WORDS.filter((w) => {
+      const key = w.word.toLowerCase();
+      if (seen.has(key)) return false;
+      const hit =
+        key.includes(trimmed) || w.meaningVi.toLowerCase().includes(trimmed);
+      if (hit) seen.add(key);
+      return hit;
+    }).slice(0, 6);
   }, [query]);
 
   const executeLookup = useCallback(
@@ -102,55 +106,25 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
       setSentenceError(null);
       setStudentSentence("");
 
-      // 1. Kiểm tra kho từ hạt giống có sẵn (tức thì < 5ms)
+      // Tra theo thứ tự: từ có sẵn → bộ nhớ đệm → Gemini AI → bản rút gọn
       const seed = findSeedWord(target);
-      if (seed) {
-        onSelectWordEntry(seed, true);
-        setQuery("");
-        return;
-      }
-
-      // 2. Kiểm tra bộ nhớ đệm IndexedDB trên trình duyệt (< 10ms)
-      const cached = await getCachedWord(target);
-      if (cached) {
-        onSelectWordEntry(cached, true);
-        setQuery("");
-        return;
-      }
-
-      // 3. Gọi Gemini 3.8 Flash Serverless API trên Vercel
-      setIsLoading(true);
+      const instant = seed && !seed.isLite;
+      if (!instant) setIsLoading(true);
       try {
-        const res = await fetch("/api/dictionary", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ query: target, apiKey: customApiKey }),
-        });
-
-        const data = (await res.json()) as {
-          entry?: WordEntry;
-          error?: string;
-          missingApiKey?: boolean;
-        };
-
-        if (!res.ok || !data.entry) {
-          setErrorMessage(
-            data.error ?? "Không tìm thấy từ này, bạn thử kiểm tra lại chính tả nhé!"
-          );
-          setNeedsApiKey(Boolean(data.missingApiKey));
+        const result = await lookupWord(target, customApiKey);
+        if (!result.entry) {
+          setErrorMessage(result.error ?? "Không tìm thấy từ này!");
+          setNeedsApiKey(Boolean(result.missingApiKey));
           playUiTone("wrong", soundEnabled);
           return;
         }
-
-        await setCachedWord(data.entry);
-        onSelectWordEntry(data.entry, true);
+        onSelectWordEntry(result.entry, true);
         setQuery("");
-      } catch {
-        setErrorMessage(
-          "Kết nối mạng đang gián đoạn. Bạn vẫn có thể tra cứu toàn bộ 42+ từ vựng sẵn có trên các Đảo Chủ Đề nhé!"
-        );
+        if (result.offlineLite) {
+          setErrorMessage(
+            "Cáo Sao AI chưa trả lời được (kiểm tra mạng hoặc API Key). Em vẫn học được bản ngắn gọn của từ này nhé!"
+          );
+        }
       } finally {
         setIsLoading(false);
       }
@@ -362,9 +336,11 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
             <p className="mt-2 text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">
               {activeWord.meaningVi}
             </p>
-            <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              {activeWord.explanationVi}
-            </p>
+            {activeWord.explanationVi ? (
+              <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                {activeWord.explanationVi}
+              </p>
+            ) : null}
           </div>
 
           {/* Nút Lưu vào Sổ Tay Kho Báu & Đánh dấu Từ Khó */}
@@ -411,7 +387,28 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
           </div>
         </div>
 
-        {/* Hộp Mẹo Nhớ Từ Siêu Vui */}
+        {activeWord.isLite ? (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/80 p-4 dark:border-sky-700 dark:bg-sky-950/30">
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              Từ này đang ở dạng ngắn gọn. Nhờ Cáo Sao AI bổ sung giải thích, từ đồng nghĩa, họ từ và mẹo nhớ nhé!
+            </p>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => void executeLookup(activeWord.word)}
+              className="clay-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              <span>Học sâu với AI</span>
+            </button>
+          </div>
+        ) : null}
+
+        {activeWord.mnemonicVi ? (
         <div className="mt-5 flex items-start gap-3 rounded-2xl border-2 border-amber-300/80 bg-amber-50/90 p-4 dark:border-amber-500/40 dark:bg-amber-950/25">
           <Lightbulb className="mt-0.5 h-6 w-6 shrink-0 text-amber-600 dark:text-amber-400" />
           <div>
@@ -423,6 +420,8 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
             </p>
           </div>
         </div>
+
+        ) : null}
 
         {/* Khu vực Luyện Nghe & Chấm Điểm Phát Âm */}
         <div className="mt-5">
@@ -468,6 +467,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
         </div>
 
         {/* Họ Từ, Đồng Nghĩa & Trái Nghĩa */}
+        {activeWord.isLite ? null : (
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-slate-200 p-3.5 dark:border-slate-700">
             <p className="text-xs font-extrabold uppercase text-sky-700 dark:text-sky-300">
@@ -533,6 +533,8 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
             </div>
           </div>
         </div>
+
+        )}
 
         {/* Luyện Đặt Câu Với Từ Vừa Tra (AI Chấm Câu) */}
         <div className="mt-6 rounded-2xl border-2 border-indigo-200 bg-indigo-50/60 p-4 sm:p-5 dark:border-indigo-800/60 dark:bg-indigo-950/25">

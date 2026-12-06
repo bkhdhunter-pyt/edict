@@ -23,14 +23,14 @@ import type {
   WordEntry,
 } from "@/types/app";
 import { ENCOURAGEMENT_QUOTES, getRandomQuote } from "@/data/encouragements";
-import { ISLAND_TOPICS, findSeedWord } from "@/data/islands";
+import { ISLAND_TOPICS } from "@/data/islands";
+import { lookupWord } from "@/lib/lookup";
 import {
   calculateLevelInfo,
   evaluateUnlockedBadges,
 } from "@/features/progression/xpEngine";
 import {
   exportTreasureBackupCode,
-  getCachedWord,
   getDefaultProgress,
   importTreasureBackupCode,
   loadCustomGeminiKey,
@@ -42,7 +42,7 @@ import {
   saveProgress,
   saveSavedWords,
   saveThemeMode,
-  setCachedWord,
+  shouldShowWelcomeToday,
   updateSrsRating,
 } from "@/lib/storage";
 import { playUiTone } from "@/lib/sound";
@@ -54,6 +54,19 @@ import { DictionaryPanel } from "@/features/dictionary/DictionaryPanel";
 import { IslandMapSection } from "@/features/island-map/IslandMapSection";
 import { LevelUpModal } from "@/features/progression/LevelUpModal";
 import StarFoxMascot from "@/components/StarFoxMascot";
+import { DailyQuestCard } from "@/features/quests/DailyQuestCard";
+import { OutfitWardrobe } from "@/features/progression/OutfitWardrobe";
+import { OutfitContext, isOutfitUnlocked } from "@/components/outfits";
+import {
+  CHEST_XP,
+  MAX_STREAK_FREEZES,
+  WORD_OF_DAY_XP,
+  bumpDailyQuest,
+  ensureToday,
+  getWordOfDay,
+  isAllQuestsDone,
+} from "@/features/quests/dailyQuest";
+import confetti from "canvas-confetti";
 
 const FlashcardDeck3D = dynamic(
   () => import("@/features/flashcards/FlashcardDeck3D"),
@@ -158,7 +171,7 @@ export default function HomePage(): React.JSX.Element {
 
     // Chọn ngẫu nhiên 1 trong 100 câu truyền cảm hứng khi mở app
     setCurrentQuote(getRandomQuote());
-    setShowWelcomeModal(true);
+    setShowWelcomeModal(shouldShowWelcomeToday());
   }, []);
 
   const levelInfo = useMemo(
@@ -199,6 +212,7 @@ export default function HomePage(): React.JSX.Element {
             statKey === "sentencesChecked"
               ? prev.sentencesChecked + 1
               : prev.sentencesChecked,
+          dailyQuest: bumpDailyQuest(prev.dailyQuest, statKey),
         };
         updated.unlockedBadges = evaluateUnlockedBadges(updated);
         saveProgress(updated);
@@ -239,34 +253,8 @@ export default function HomePage(): React.JSX.Element {
       if (!clean) return;
 
       setActiveTab("dictionary");
-      const seed = findSeedWord(clean);
-      if (seed) {
-        handleSelectWordEntry(seed, true);
-        return;
-      }
-
-      const cached = await getCachedWord(clean);
-      if (cached) {
-        handleSelectWordEntry(cached, true);
-        return;
-      }
-
-      try {
-        const res = await fetch("/api/dictionary", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ query: clean, apiKey: customApiKey }),
-        });
-        const data = (await res.json()) as { entry?: WordEntry };
-        if (res.ok && data.entry) {
-          await setCachedWord(data.entry);
-          handleSelectWordEntry(data.entry, true);
-        }
-      } catch {
-        // Nếu chưa có mạng/key thì người dùng vẫn ở tab Dictionary để xem hướng dẫn
-      }
+      const result = await lookupWord(clean, customApiKey);
+      if (result.entry) handleSelectWordEntry(result.entry, true);
     },
     [customApiKey, handleSelectWordEntry]
   );
@@ -379,6 +367,72 @@ export default function HomePage(): React.JSX.Element {
     [awardXp]
   );
 
+  const handleBossResult = useCallback(
+    (deckId: string, won: boolean) => {
+      if (!won) {
+        awardXp(10, "Dũng cảm đấu Boss");
+        return;
+      }
+      const firstTime = !progress.bossDefeated.includes(deckId);
+      setProgress((prev) => {
+        const updated: LearnerProgress = {
+          ...prev,
+          bossDefeated: prev.bossDefeated.includes(deckId)
+            ? prev.bossDefeated
+            : [...prev.bossDefeated, deckId],
+          islandStars: { ...prev.islandStars, [deckId]: 3 },
+        };
+        saveProgress(updated);
+        return updated;
+      });
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        confetti({ particleCount: 120, spread: 90, origin: { y: 0.5 } });
+      }
+      awardXp(firstTime ? 100 : 30, "Hạ gục Boss", "gamesWon");
+    },
+    [awardXp, progress.bossDefeated]
+  );
+
+  const handleClaimChest = useCallback(() => {
+    const dq = ensureToday(progress.dailyQuest);
+    if (!isAllQuestsDone(dq) || dq.chestClaimed) return;
+    setProgress((prev) => {
+      const updated: LearnerProgress = {
+        ...prev,
+        dailyQuest: { ...ensureToday(prev.dailyQuest), chestClaimed: true },
+        streakFreezes: Math.min(MAX_STREAK_FREEZES, prev.streakFreezes + 1),
+      };
+      saveProgress(updated);
+      return updated;
+    });
+    playUiTone("correct", progress.soundEnabled);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      confetti({ particleCount: 80, spread: 70, origin: { y: 0.4 } });
+    }
+    awardXp(CHEST_XP, "Mở Rương Kho Báu hằng ngày");
+  }, [awardXp, progress.dailyQuest, progress.soundEnabled]);
+
+  const handleOpenWordOfDay = useCallback(() => {
+    const word = getWordOfDay();
+    const dq = ensureToday(progress.dailyQuest);
+    if (!dq.wordOfDayDone) {
+      setProgress((prev) => {
+        const updated: LearnerProgress = {
+          ...prev,
+          dailyQuest: { ...ensureToday(prev.dailyQuest), wordOfDayDone: true },
+        };
+        saveProgress(updated);
+        return updated;
+      });
+      awardXp(WORD_OF_DAY_XP, "Học Từ Của Ngày");
+    }
+    if (word.isLite) {
+      void handleQuickLookupWordString(word.word);
+    } else {
+      handleSelectWordEntry(word, true);
+    }
+  }, [awardXp, handleQuickLookupWordString, handleSelectWordEntry, progress.dailyQuest]);
+
   const toggleSound = useCallback(() => {
     setProgress((prev) => {
       const updated = { ...prev, soundEnabled: !prev.soundEnabled };
@@ -415,7 +469,12 @@ export default function HomePage(): React.JSX.Element {
     },
   ];
 
+  const equippedOutfit = isOutfitUnlocked(progress.outfit, levelInfo.level)
+    ? progress.outfit
+    : "captain";
+
   return (
+    <OutfitContext.Provider value={equippedOutfit}>
     <div className="min-h-screen pb-14">
       {/* Thanh điều hướng nổi Claymorphism */}
       <header className="sticky top-3 z-40 mx-auto max-w-6xl px-3 sm:px-5">
@@ -549,6 +608,15 @@ export default function HomePage(): React.JSX.Element {
           onSelectWord={(w) => void handleQuickLookupWordString(w)}
         />
 
+        {activeTab === "dictionary" ? (
+          <DailyQuestCard
+            progress={progress}
+            onOpenWordOfDay={handleOpenWordOfDay}
+            onClaimChest={handleClaimChest}
+            onGoTo={(tab) => setActiveTab(tab)}
+          />
+        ) : null}
+
         {/* Chuyển đổi màn hình theo Tab */}
         {activeTab === "dictionary" ? (
           <DictionaryPanel
@@ -567,9 +635,13 @@ export default function HomePage(): React.JSX.Element {
         {activeTab === "islands" ? (
           <IslandMapSection
             islandStars={progress.islandStars}
-            onOpenWordInDictionary={(entry) =>
-              handleSelectWordEntry(entry, true)
-            }
+            onOpenWordInDictionary={(entry) => {
+              if (entry.isLite) {
+                void handleQuickLookupWordString(entry.word);
+              } else {
+                handleSelectWordEntry(entry, true);
+              }
+            }}
             onStartIslandFlashcards={(islandId) => {
               setFlashcardDeckId(islandId);
               setActiveTab("flashcards");
@@ -596,6 +668,8 @@ export default function HomePage(): React.JSX.Element {
             initialIslandId={gameIslandId}
             soundEnabled={progress.soundEnabled}
             onCompleteIslandGame={handleCompleteIslandGame}
+            bossDefeated={progress.bossDefeated}
+            onBossResult={handleBossResult}
           />
         ) : null}
 
@@ -605,6 +679,20 @@ export default function HomePage(): React.JSX.Element {
             onOpenSettings={() => setActiveTab("notebook")}
             soundEnabled={progress.soundEnabled}
             onEarnXp={(amt, reason) => awardXp(amt, reason)}
+          />
+        ) : null}
+
+        {activeTab === "notebook" ? (
+          <OutfitWardrobe
+            progress={progress}
+            levelInfo={levelInfo}
+            onChangeOutfit={(id) => {
+              setProgress((prev) => {
+                const updated = { ...prev, outfit: id };
+                saveProgress(updated);
+                return updated;
+              });
+            }}
           />
         ) : null}
 
@@ -681,5 +769,6 @@ export default function HomePage(): React.JSX.Element {
         onClose={() => setLevelUpTarget(null)}
       />
     </div>
+    </OutfitContext.Provider>
   );
 }

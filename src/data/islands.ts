@@ -1,4 +1,7 @@
 import type { IslandTopic, WordEntry } from "@/types/app";
+import { expandCompactWords } from "./compact";
+import { ISLAND_EXTRA_WORDS } from "./islandExtras";
+import { SGK_UNITS } from "./sgkUnits";
 
 export const ISLAND_TOPICS: IslandTopic[] = [
   {
@@ -1075,12 +1078,38 @@ export const ISLAND_TOPICS: IslandTopic[] = [
   },
 ];
 
-export const ALL_SEED_WORDS: WordEntry[] = ISLAND_TOPICS.flatMap(
-  (island) => island.words
+// Ghép thêm kho từ mở rộng (~30 từ/đảo)
+for (const island of ISLAND_TOPICS) {
+  const extras = ISLAND_EXTRA_WORDS[island.id] ?? [];
+  const existing = new Set(island.words.map((w) => w.word.toLowerCase()));
+  island.words.push(
+    ...expandCompactWords(
+      extras.filter(([w]) => !existing.has(w.toLowerCase())),
+      island.id,
+      island.cefr
+    )
+  );
+}
+
+export { SGK_UNITS };
+
+/** Mọi bộ từ: 8 đảo chủ đề + 48 Unit SGK */
+export const ALL_DECKS: IslandTopic[] = [...ISLAND_TOPICS, ...SGK_UNITS];
+
+export function findDeck(id: string): IslandTopic {
+  return ALL_DECKS.find((d) => d.id === id) ?? ISLAND_TOPICS[0];
+}
+
+export const ALL_SEED_WORDS: WordEntry[] = ALL_DECKS.flatMap(
+  (deck) => deck.words
 );
 
+/** Ưu tiên từ đầy đủ (có mẹo nhớ, đồng nghĩa...) trước từ rút gọn */
 export function findSeedWord(query: string): WordEntry | undefined {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return undefined;
-  return ALL_SEED_WORDS.find((w) => w.word.toLowerCase() === normalized);
+  const matches = ALL_SEED_WORDS.filter(
+    (w) => w.word.toLowerCase() === normalized
+  );
+  return matches.find((w) => !w.isLite) ?? matches[0];
 }

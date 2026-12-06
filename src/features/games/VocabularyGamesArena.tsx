@@ -9,8 +9,10 @@ import {
   RefreshCw,
   Flame,
   Volume2,
+  Swords,
 } from "lucide-react";
-import { ALL_SEED_WORDS, ISLAND_TOPICS } from "@/data/islands";
+import { BossBattle } from "./BossBattle";
+import { ALL_SEED_WORDS, ISLAND_TOPICS, SGK_UNITS, findDeck } from "@/data/islands";
 import type { WordEntry } from "@/types/app";
 import { playUiTone, speakEnglishText } from "@/lib/sound";
 
@@ -18,6 +20,8 @@ interface VocabularyGamesArenaProps {
   initialIslandId: string;
   soundEnabled: boolean;
   onCompleteIslandGame: (islandId: string, starsEarned: number, xpEarned: number) => void;
+  bossDefeated: string[];
+  onBossResult: (deckId: string, won: boolean) => void;
 }
 
 interface QuizQuestion {
@@ -44,13 +48,36 @@ function shuffleArray<T>(items: T[]): T[] {
   return copy;
 }
 
+const QUIZ_LENGTH = 10;
+
+/** Chọn 3 đáp án nhiễu khác cả từ lẫn nghĩa, ưu tiên cùng chủ đề */
+function pickDistractors(target: WordEntry): WordEntry[] {
+  const usedWords = new Set([target.word.toLowerCase()]);
+  const usedMeanings = new Set([target.meaningVi.toLowerCase()]);
+  const sameTopic = ALL_SEED_WORDS.filter((w) => w.topicId === target.topicId);
+  const pool = [...shuffleArray(sameTopic), ...shuffleArray(ALL_SEED_WORDS)];
+  const result: WordEntry[] = [];
+  for (const w of pool) {
+    const wk = w.word.toLowerCase();
+    const mk = w.meaningVi.toLowerCase();
+    if (usedWords.has(wk) || usedMeanings.has(mk)) continue;
+    usedWords.add(wk);
+    usedMeanings.add(mk);
+    result.push(w);
+    if (result.length === 3) break;
+  }
+  return result;
+}
+
 export const VocabularyGamesArena: React.FC<VocabularyGamesArenaProps> = ({
   initialIslandId,
   soundEnabled,
   onCompleteIslandGame,
+  bossDefeated,
+  onBossResult,
 }) => {
   const [selectedIslandId, setSelectedIslandId] = useState<string>(initialIslandId);
-  const [gameMode, setGameMode] = useState<"quiz" | "match">("quiz");
+  const [gameMode, setGameMode] = useState<"quiz" | "match" | "boss">("quiz");
   const [roundSeed, setRoundSeed] = useState(0);
 
   useEffect(() => {
@@ -59,19 +86,16 @@ export const VocabularyGamesArena: React.FC<VocabularyGamesArenaProps> = ({
   }, [initialIslandId]);
 
   const activeIsland = useMemo(
-    () =>
-      ISLAND_TOPICS.find((i) => i.id === selectedIslandId) ?? ISLAND_TOPICS[0],
+    () => findDeck(selectedIslandId),
     [selectedIslandId]
   );
 
   /* ---------------- GAME 1: QUIZ TIA CHỚP ---------------- */
   const quizQuestions: QuizQuestion[] = useMemo(() => {
     void roundSeed;
-    const words = shuffleArray(activeIsland.words);
+    const words = shuffleArray(activeIsland.words).slice(0, QUIZ_LENGTH);
     return words.map((target, index) => {
-      const distractors = shuffleArray(
-        ALL_SEED_WORDS.filter((w) => w.word !== target.word)
-      ).slice(0, 3);
+      const distractors = pickDistractors(target);
 
       const ex = target.examples[0]?.en ?? "";
       const regex = new RegExp(`\\b${target.word}\\b`, "i");
@@ -277,10 +301,21 @@ export const VocabularyGamesArena: React.FC<VocabularyGamesArenaProps> = ({
               }}
               className="h-11 cursor-pointer rounded-xl border-2 border-sky-200 bg-white px-3.5 text-sm font-bold text-slate-800 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              {ISLAND_TOPICS.map((isl) => (
-                <option key={isl.id} value={isl.id}>
-                  {isl.nameVi} ({isl.cefr})
-                </option>
+              <optgroup label="Đảo chủ đề">
+                {ISLAND_TOPICS.map((isl) => (
+                  <option key={isl.id} value={isl.id}>
+                    {isl.nameVi} ({isl.cefr})
+                  </option>
+                ))}
+              </optgroup>
+              {[6, 7, 8, 9].map((g) => (
+                <optgroup key={g} label={`SGK Lớp ${g}`}>
+                  {SGK_UNITS.filter((u) => u.grade === g).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      Unit {u.unitNo}: {u.nameEn}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
 
@@ -315,12 +350,36 @@ export const VocabularyGamesArena: React.FC<VocabularyGamesArenaProps> = ({
               <Puzzle className="h-4 w-4" />
               <span>Ghép Cặp Sao Biển</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setGameMode("boss");
+                resetCurrentGame();
+              }}
+              className={
+                gameMode === "boss"
+                  ? "clay-btn-gold inline-flex items-center gap-1.5 px-4 py-2.5 text-sm"
+                  : "clay-btn-ghost inline-flex items-center gap-1.5 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200"
+              }
+            >
+              <Swords className="h-4 w-4" />
+              <span>Đấu Boss {bossDefeated.includes(activeIsland.id) ? "👑" : ""}</span>
+            </button>
           </div>
         </div>
       </div>
 
       {/* Khu vực chơi Game */}
-      {gameMode === "quiz" ? (
+      {gameMode === "boss" ? (
+        <BossBattle
+          key={`${activeIsland.id}-${roundSeed}`}
+          deck={activeIsland}
+          soundEnabled={soundEnabled}
+          alreadyDefeated={bossDefeated.includes(activeIsland.id)}
+          onFinish={(won) => onBossResult(activeIsland.id, won)}
+        />
+      ) : gameMode === "quiz" ? (
         quizDone ? (
           <div className="clay-card p-8 text-center">
             <Trophy className="mx-auto h-14 w-14 text-amber-500" />

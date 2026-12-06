@@ -1,9 +1,14 @@
+"use client";
+
 import React from "react";
+import { OutfitHeadwear, useOutfit } from "@/components/outfits";
 
 interface StarFoxMascotProps {
   mood?: "happy" | "thinking" | "celebrating" | "waving";
   size?: number;
   className?: string;
+  /** Ghi đè trang phục (mặc định lấy trang phục đang mặc) */
+  outfit?: string;
 }
 
 /**
@@ -14,7 +19,10 @@ export const StarFoxMascot: React.FC<StarFoxMascotProps> = ({
   mood = "happy",
   size = 96,
   className = "",
+  outfit,
 }) => {
+  const equipped = useOutfit();
+  const activeOutfit = outfit ?? equipped;
   return (
     <div
       className={`inline-flex items-center justify-center select-none animate-float-slow ${className}`}
@@ -89,27 +97,8 @@ export const StarFoxMascot: React.FC<StarFoxMascotProps> = ({
           fill="#FFFBEB"
         />
 
-        {/* Mũ Thuyền Trưởng Ánh Sao */}
-        <path
-          d="M42 38C45 22 56 16 70 16C84 16 95 22 98 38H42Z"
-          fill="#0EA5E9"
-          stroke="#075985"
-          strokeWidth="3.5"
-          strokeLinejoin="round"
-        />
-        <rect
-          x="38"
-          y="35"
-          width="64"
-          height="9"
-          rx="4.5"
-          fill="#0369A1"
-          stroke="#075985"
-          strokeWidth="3"
-        />
-        {/* Ngôi sao trên mũ thuyền trưởng */}
-        <circle cx="70" cy="27" r="7" fill="#FBBF24" stroke="#B45309" strokeWidth="2" />
-        <circle cx="70" cy="27" r="2.8" fill="#FFFBEB" />
+        {/* Mũ / phụ kiện theo trang phục đang mặc */}
+        <OutfitHeadwear outfit={activeOutfit} />
 
         {/* Đôi mắt biểu cảm theo mood */}
         {mood === "celebrating" ? (

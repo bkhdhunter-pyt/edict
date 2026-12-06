@@ -7,6 +7,7 @@ import StarFoxMascot from "@/components/StarFoxMascot";
 import { getRankTitleForLevel } from "@/features/progression/xpEngine";
 import { getQuoteForLevel } from "@/data/encouragements";
 import { playVictoryLevelUpSound } from "@/lib/sound";
+import { OUTFITS } from "@/components/outfits";
 
 interface LevelUpModalProps {
   newLevel: number | null;
@@ -44,6 +45,7 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
 
   const rank = getRankTitleForLevel(newLevel);
   const milestoneQuote = getQuoteForLevel(newLevel);
+  const newOutfit = OUTFITS.find((o) => o.unlockLevel === newLevel);
 
   return (
     <div
@@ -86,6 +88,15 @@ export const LevelUpModal: React.FC<LevelUpModalProps> = ({
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           {rank.subtitleVi}
         </p>
+
+        {newOutfit ? (
+          <div className="mt-3 flex items-center gap-3 rounded-2xl border-2 border-violet-300 bg-violet-50 p-3 text-left dark:border-violet-700 dark:bg-violet-950/40">
+            <StarFoxMascot size={56} outfit={newOutfit.id} />
+            <p className="text-sm font-bold text-violet-900 dark:text-violet-200">
+              🎁 Mở khoá trang phục mới: <strong>{newOutfit.nameVi}</strong>! Vào Sổ Tay &amp; Cấp Độ → Tủ Đồ để mặc thử nhé.
+            </p>
+          </div>
+        ) : null}
 
         <div className="mt-4 rounded-2xl border border-sky-200 bg-white/90 p-3.5 text-left dark:border-slate-700 dark:bg-slate-800/80">
           <p className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">

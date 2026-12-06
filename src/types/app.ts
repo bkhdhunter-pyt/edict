@@ -35,6 +35,8 @@ export interface WordEntry {
   wordFamily: string[];
   mnemonicVi: string;
   topicId?: string;
+  /** Từ ở dạng rút gọn (chưa có đồng nghĩa, họ từ, mẹo nhớ) — bấm "Học sâu" để AI bổ sung */
+  isLite?: boolean;
 }
 
 export interface IslandTopic {
@@ -54,6 +56,9 @@ export interface IslandTopic {
     | "Utensils"
     | "Rocket";
   words: WordEntry[];
+  /** Chỉ có ở bộ từ theo SGK */
+  grade?: number;
+  unitNo?: number;
 }
 
 export interface SavedWordItem {
@@ -94,6 +99,25 @@ export interface LearnerProgress {
   soundEnabled: boolean;
   islandStars: Record<string, number>;
   unlockedBadges: string[];
+  /** Nhiệm vụ hằng ngày */
+  dailyQuest: DailyQuestState;
+  /** Số "Băng Giữ Lửa" — tự dùng để giữ chuỗi khi lỡ quên học */
+  streakFreezes: number;
+  /** Ngày gần nhất Băng Giữ Lửa được dùng (để báo cho em biết) */
+  lastFreezeUsedDate?: string;
+  /** Các đảo/Unit đã hạ Boss */
+  bossDefeated: string[];
+  /** Trang phục Cáo Sao đang mặc */
+  outfit: string;
+}
+
+export interface DailyQuestState {
+  date: string;
+  lookups: number;
+  flashcards: number;
+  games: number;
+  chestClaimed: boolean;
+  wordOfDayDone: boolean;
 }
 
 export interface LevelRankInfo {

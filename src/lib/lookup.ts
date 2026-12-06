@@ -1,0 +1,66 @@
+"use client";
+
+import type { WordEntry } from "@/types/app";
+import { findSeedWord } from "@/data/islands";
+import { getCachedWord, setCachedWord } from "@/lib/storage";
+
+export interface LookupResult {
+  entry?: WordEntry;
+  error?: string;
+  missingApiKey?: boolean;
+  /** true nếu trả về bản rút gọn có sẵn vì không gọi được AI */
+  offlineLite?: boolean;
+}
+
+/**
+ * Thứ tự tra: từ đầy đủ có sẵn → bộ nhớ đệm → Gemini AI → bản rút gọn có sẵn (khi mất mạng / chưa có key).
+ */
+export async function lookupWord(
+  rawQuery: string,
+  apiKey: string
+): Promise<LookupResult> {
+  const query = rawQuery.trim();
+  if (!query) return { error: "Bạn hãy nhập một từ nhé!" };
+
+  const seed = findSeedWord(query);
+  if (seed && !seed.isLite) return { entry: seed };
+
+  const cached = await getCachedWord(query);
+  if (cached) return { entry: cached };
+
+  try {
+    const res = await fetch("/api/dictionary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, apiKey }),
+    });
+    const data = (await res.json()) as {
+      entry?: WordEntry;
+      source?: string;
+      error?: string;
+      missingApiKey?: boolean;
+    };
+    if (res.ok && data.entry) {
+      if (data.source === "gemini") {
+        const enriched = { ...data.entry, topicId: seed?.topicId };
+        delete enriched.isLite;
+        await setCachedWord(enriched);
+        return { entry: enriched };
+      }
+      return { entry: data.entry, offlineLite: Boolean(data.entry.isLite) };
+    }
+    if (seed) return { entry: seed, offlineLite: true };
+    return {
+      error:
+        data.error ??
+        "Không tìm thấy từ này, bạn thử kiểm tra lại chính tả nhé!",
+      missingApiKey: Boolean(data.missingApiKey),
+    };
+  } catch {
+    if (seed) return { entry: seed, offlineLite: true };
+    return {
+      error:
+        "Kết nối mạng đang gián đoạn. Bạn vẫn có thể học hàng trăm từ có sẵn trên các Đảo và bài SGK nhé!",
+    };
+  }
+}
