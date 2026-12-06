@@ -385,10 +385,10 @@ export default function HomePage(): React.JSX.Element {
       if (!clean) return;
 
       setActiveTab("dictionary");
-      const result = await lookupWord(clean, customApiKey);
+      const result = await lookupWord(clean, customApiKey, session?.member.grade);
       if (result.entry) handleSelectWordEntry(result.entry, true);
     },
-    [customApiKey, handleSelectWordEntry]
+    [customApiKey, handleSelectWordEntry, session?.member.grade]
   );
 
   const handleToggleSaveWord = useCallback(
@@ -855,6 +855,7 @@ export default function HomePage(): React.JSX.Element {
             onOpenSettings={() => setActiveTab("notebook")}
             soundEnabled={progress.soundEnabled}
             onEarnXp={(amt, reason) => awardXp(amt, reason)}
+            learnerGrade={session?.member.grade}
           />
         ) : null}
 

@@ -12,13 +12,26 @@ import {
 import type { GrammarChatReply } from "@/types/app";
 import StarFoxMascot from "@/components/StarFoxMascot";
 import { speakEnglishText, playUiTone } from "@/lib/sound";
+import { isPrimaryGrade } from "@/lib/audience";
 
 interface AiGrammarTutorPanelProps {
   customApiKey: string;
   onOpenSettings: () => void;
   soundEnabled: boolean;
   onEarnXp: (amount: number, reason: string) => void;
+  /** Lớp của bé: câu hỏi gợi ý và lời giải đúng tầm tuổi */
+  learnerGrade?: number;
 }
+
+/** Câu hỏi gợi ý cho bé tiểu học (lớp 3–5) */
+const PRIMARY_GRAMMAR_TOPICS = [
+  "Khi nào dùng 'a', khi nào dùng 'an'?",
+  "'I am', 'you are', 'he is' khác nhau thế nào?",
+  "Làm sao nói 'Tớ thích...' và 'Tớ không thích...' bằng tiếng Anh?",
+  "Hỏi 'Bạn có thể ... không?' bằng 'Can you...?' thế nào?",
+  "Khi nào thêm -s vào cuối từ chỉ đồ vật (cat → cats)?",
+  "'This' và 'that' khác nhau thế nào?",
+];
 
 const PRESET_GRAMMAR_TOPICS = [
   "Phân biệt thì Hiện tại hoàn thành và Quá khứ đơn dễ hiểu nhất?",
@@ -34,7 +47,10 @@ export const AiGrammarTutorPanel: React.FC<AiGrammarTutorPanelProps> = ({
   onOpenSettings,
   soundEnabled,
   onEarnXp,
+  learnerGrade,
 }) => {
+  const isPrimary = isPrimaryGrade(learnerGrade);
+  const presetTopics = isPrimary ? PRIMARY_GRAMMAR_TOPICS : PRESET_GRAMMAR_TOPICS;
   const [question, setQuestion] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [reply, setReply] = useState<GrammarChatReply | null>(null);
@@ -62,6 +78,7 @@ export const AiGrammarTutorPanel: React.FC<AiGrammarTutorPanelProps> = ({
             mode: "grammar_qa",
             question: trimmed,
             apiKey: customApiKey,
+            grade: learnerGrade,
           }),
         });
 
@@ -92,7 +109,7 @@ export const AiGrammarTutorPanel: React.FC<AiGrammarTutorPanelProps> = ({
         setIsLoading(false);
       }
     },
-    [customApiKey, onEarnXp, soundEnabled]
+    [customApiKey, learnerGrade, onEarnXp, soundEnabled]
   );
 
   return (
@@ -105,7 +122,7 @@ export const AiGrammarTutorPanel: React.FC<AiGrammarTutorPanelProps> = ({
               Khoang Hải Đồ Ngữ Pháp Cùng Gia Sư Cáo Sao AI
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Bất kỳ điểm ngữ pháp, cách chia động từ hay sự khác nhau giữa các từ tiếng Anh cấp 2 nào làm em bối rối — cứ hỏi Cáo Sao nhé (+15 XP)!
+              Bất kỳ điểm ngữ pháp, cách chia động từ hay sự khác nhau giữa các từ tiếng Anh nào làm em bối rối — cứ hỏi Cáo Sao nhé (+15 XP)!
             </p>
           </div>
         </div>
@@ -113,10 +130,10 @@ export const AiGrammarTutorPanel: React.FC<AiGrammarTutorPanelProps> = ({
         {/* Các chủ đề ngữ pháp trọng tâm THCS bấm 1 chạm */}
         <div className="mt-4">
           <p className="text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300">
-            Chủ điểm ngữ pháp THCS hay gặp nhất:
+            {isPrimary ? "Câu hỏi hay của các bạn nhỏ:" : "Chủ điểm ngữ pháp THCS hay gặp nhất:"}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {PRESET_GRAMMAR_TOPICS.map((topic) => (
+            {presetTopics.map((topic) => (
               <button
                 key={topic}
                 type="button"
@@ -145,7 +162,11 @@ export const AiGrammarTutorPanel: React.FC<AiGrammarTutorPanelProps> = ({
             type="text"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ví dụ: Khi nào dùng 'make', khi nào dùng 'do'? Hoặc cách dùng 'used to'..."
+            placeholder={
+              isPrimary
+                ? "Ví dụ: 'He likes' hay 'He like' mới đúng?"
+                : "Ví dụ: Khi nào dùng 'make', khi nào dùng 'do'? Hoặc cách dùng 'used to'..."
+            }
             className="h-12 flex-1 rounded-2xl border-2 border-sky-200 bg-sky-50/50 px-4 text-sm font-semibold text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
           />
           <button

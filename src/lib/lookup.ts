@@ -3,6 +3,7 @@
 import type { WordEntry } from "@/types/app";
 import { findSeedEmoji, findSeedWord } from "@/data/islands";
 import { getCachedWord, setCachedWord } from "@/lib/storage";
+import { isPrimaryGrade } from "@/lib/audience";
 
 export interface LookupResult {
   entry?: WordEntry;
@@ -17,9 +18,11 @@ export interface LookupResult {
  */
 export async function lookupWord(
   rawQuery: string,
-  apiKey: string
+  apiKey: string,
+  /** Lớp của bé: AI giải thích đúng tầm tuổi */
+  grade?: number
 ): Promise<LookupResult> {
-  const result = await lookupWordInner(rawQuery, apiKey);
+  const result = await lookupWordInner(rawQuery, apiKey, grade);
   if (result.entry && !result.entry.emoji) {
     const emoji = findSeedEmoji(result.entry.word);
     if (emoji) return { ...result, entry: { ...result.entry, emoji } };
@@ -29,22 +32,24 @@ export async function lookupWord(
 
 async function lookupWordInner(
   rawQuery: string,
-  apiKey: string
+  apiKey: string,
+  grade?: number
 ): Promise<LookupResult> {
+  const primary = isPrimaryGrade(grade);
   const query = rawQuery.trim();
   if (!query) return { error: "Bạn hãy nhập một từ nhé!" };
 
   const seed = findSeedWord(query);
   if (seed && !seed.isLite) return { entry: seed };
 
-  const cached = await getCachedWord(query);
+  const cached = await getCachedWord(query, primary);
   if (cached) return { entry: cached };
 
   try {
     const res = await fetch("/api/dictionary", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, apiKey }),
+      body: JSON.stringify({ query, apiKey, grade }),
     });
     const data = (await res.json()) as {
       entry?: WordEntry;
@@ -56,7 +61,7 @@ async function lookupWordInner(
       if (data.source === "gemini") {
         const enriched = { ...data.entry, topicId: seed?.topicId };
         delete enriched.isLite;
-        await setCachedWord(enriched);
+        await setCachedWord(enriched, primary);
         return { entry: enriched };
       }
       return { entry: data.entry, offlineLite: Boolean(data.entry.isLite) };

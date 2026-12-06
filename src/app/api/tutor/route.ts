@@ -1,3 +1,4 @@
+import { learnerLabel, normalizeGrade, tutorRulesForGrade } from "@/lib/audience";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   GEMINI_FALLBACK_MODEL,
@@ -50,7 +51,7 @@ const GRAMMAR_QA_SCHEMA = {
   required: ["answerVi", "formula", "examples", "quickTipVi"],
 };
 
-const TUTOR_SYSTEM_INSTRUCTION = `Bạn là Thuyền Trưởng Cáo Sao — gia sư tiếng Anh tận tâm, ấm áp, luôn khích lệ học sinh cấp 2 (Lớp 6–9 tại Việt Nam).
+const TUTOR_SYSTEM_INSTRUCTION = `Bạn là Thuyền Trưởng Cáo Sao — gia sư tiếng Anh tận tâm, ấm áp, luôn khích lệ học sinh Việt Nam (mặc định học sinh cấp 2, lớp 6–9, trừ khi có lưu ý khác bên dưới).
 Nguyên tắc phản hồi:
 - Giải thích ngắn gọn, rõ ràng, dễ hiểu, không dùng thuật ngữ hàn lâm phức tạp.
 - Khi chấm câu học sinh tự đặt: luôn khen điểm làm tốt trước, sau đó nhẹ nhàng chỉ ra lỗi chia thì, mạo từ (a/an/the), giới từ hoặc chính tả nếu có; chấm điểm từ 1 đến 10 công bằng và khích lệ.
@@ -63,23 +64,27 @@ type TutorRequestBody =
       targetWord: string;
       sentence: string;
       apiKey?: string;
+      grade?: number;
     }
   | {
       mode: "grammar_qa";
       question: string;
       apiKey?: string;
+      grade?: number;
     };
 
 async function runTutorInteraction(
   apiKey: string,
   promptInput: string,
-  schema: Record<string, unknown>
+  schema: Record<string, unknown>,
+  grade?: number
 ): Promise<string | null> {
+  const systemInstruction = TUTOR_SYSTEM_INSTRUCTION + tutorRulesForGrade(grade);
   const client = createGeminiClient(apiKey);
   try {
     const interaction = await client.interactions.create({
       model: GEMINI_MODEL,
-      system_instruction: TUTOR_SYSTEM_INSTRUCTION,
+      system_instruction: systemInstruction,
       input: promptInput,
       store: false,
       response_format: {
@@ -96,7 +101,7 @@ async function runTutorInteraction(
     }
     const fallback = await client.interactions.create({
       model: GEMINI_FALLBACK_MODEL,
-      system_instruction: TUTOR_SYSTEM_INSTRUCTION,
+      system_instruction: systemInstruction,
       input: promptInput,
       store: false,
       response_format: {
@@ -113,6 +118,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const body = (await req.json()) as TutorRequestBody;
     const apiKey = resolveGeminiApiKey(req, body.apiKey);
+    const grade = normalizeGrade(body.grade);
+    const who = learnerLabel(grade);
 
     if (!apiKey) {
       return NextResponse.json(
@@ -140,8 +147,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
       const rawOutput = await runTutorInteraction(
         apiKey,
-        `Từ vựng mục tiêu: "${targetWord}".\nCâu do học sinh cấp 2 tự đặt: "${sentence}".\nHãy chấm điểm (1-10), kiểm tra xem học sinh đã dùng đúng từ mục tiêu và đúng ngữ pháp chưa, sửa câu chuẩn xác và gợi ý thêm 1 câu tự nhiên hơn.`,
-        SENTENCE_CHECK_SCHEMA
+        `Từ vựng mục tiêu: "${targetWord}".\nCâu do ${who} tự đặt: "${sentence}".\nHãy chấm điểm (1-10), kiểm tra xem học sinh đã dùng đúng từ mục tiêu và đúng ngữ pháp chưa, sửa câu chuẩn xác và gợi ý thêm 1 câu tự nhiên hơn.`,
+        SENTENCE_CHECK_SCHEMA,
+        grade
       );
 
       const result = parseJsonSafe<SentenceCheckResult>(rawOutput);
@@ -161,8 +169,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
       const rawOutput = await runTutorInteraction(
         apiKey,
-        `Câu hỏi của học sinh cấp 2: "${question}". Hãy giải thích thật dễ hiểu kèm công thức ngắn gọn, ví dụ song ngữ và mẹo nhớ nhanh.`,
-        GRAMMAR_QA_SCHEMA
+        `Câu hỏi của ${who}: "${question}". Hãy giải thích thật dễ hiểu kèm công thức ngắn gọn, ví dụ song ngữ và mẹo nhớ nhanh.`,
+        GRAMMAR_QA_SCHEMA,
+        grade
       );
 
       const reply = parseJsonSafe<GrammarChatReply>(rawOutput);

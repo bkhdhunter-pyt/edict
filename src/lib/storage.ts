@@ -245,8 +245,14 @@ function openWordCacheDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function getCachedWord(query: string): Promise<WordEntry | null> {
-  const key = query.trim().toLowerCase();
+/** Bé tiểu học có bản giải nghĩa riêng (dễ hơn) nên lưu ở khoá riêng "p:" */
+function cacheKey(word: string, primary?: boolean): string {
+  const key = word.trim().toLowerCase();
+  return key && primary ? `p:${key}` : key;
+}
+
+export async function getCachedWord(query: string, primary?: boolean): Promise<WordEntry | null> {
+  const key = cacheKey(query, primary);
   if (!key) return null;
   try {
     const db = await openWordCacheDb();
@@ -265,8 +271,8 @@ export async function getCachedWord(query: string): Promise<WordEntry | null> {
   }
 }
 
-export async function setCachedWord(entry: WordEntry): Promise<void> {
-  const key = entry.word.trim().toLowerCase();
+export async function setCachedWord(entry: WordEntry, primary?: boolean): Promise<void> {
+  const key = cacheKey(entry.word, primary);
   if (!key) return;
   try {
     const db = await openWordCacheDb();

@@ -139,7 +139,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
       const instant = seed && !seed.isLite;
       if (!instant) setIsLoading(true);
       try {
-        const result = await lookupWord(target, customApiKey);
+        const result = await lookupWord(target, customApiKey, learnerGrade);
         if (!result.entry) {
           setErrorMessage(result.error ?? "Không tìm thấy từ này!");
           setNeedsApiKey(Boolean(result.missingApiKey));
@@ -157,7 +157,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
         setIsLoading(false);
       }
     },
-    [customApiKey, onSelectWordEntry, soundEnabled]
+    [customApiKey, learnerGrade, onSelectWordEntry, soundEnabled]
   );
 
   const handleFormSubmit = useCallback(
@@ -189,6 +189,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
             targetWord: activeWord.word,
             sentence: trimmed,
             apiKey: customApiKey,
+            grade: learnerGrade,
           }),
         });
 
@@ -228,7 +229,7 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
         setIsCheckingSentence(false);
       }
     },
-    [activeWord.word, customApiKey, onEarnXp, soundEnabled, studentSentence]
+    [activeWord.word, customApiKey, learnerGrade, onEarnXp, soundEnabled, studentSentence]
   );
 
   return (
