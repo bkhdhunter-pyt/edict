@@ -54,8 +54,12 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     startRef.current = Date.now();
     setPicked(null);
     setBuilt([]);
-    if (autoSpeak && soundEnabled && q?.speak && q.kind !== "spell") speakEnglishText(q.speak);
-    if (autoSpeak && soundEnabled && q?.kind === "spell") speakEnglishText(q.speak);
+    // Câu nghe luôn tự đọc (kể cả khi tắt hiệu ứng âm thanh)
+    const isListen = q?.kind === "choice" && q.listen;
+    if (q?.speak && (isListen || (autoSpeak && soundEnabled))) {
+      const text = q.speak;
+      window.setTimeout(() => speakEnglishText(text, "en-US", isListen ? 0.85 : 0.92), 250);
+    }
   }, [index, q, autoSpeak, soundEnabled]);
 
   useEffect(() => {
@@ -137,6 +141,15 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
       {/* Câu hỏi */}
       <div className="rounded-3xl border-2 border-slate-200 bg-white/70 p-5 text-center dark:border-slate-700 dark:bg-slate-900/40">
         {q.kind !== "order" && q.emoji ? <div className="text-5xl">{q.emoji}</div> : null}
+        {q.kind === "choice" && q.listen && !revealed ? (
+          <button
+            type="button"
+            onClick={() => speakEnglishText(q.speak as string, "en-US", 0.8)}
+            className="clay-btn-gold mx-auto inline-flex items-center gap-2 px-6 py-3 text-lg"
+          >
+            <Volume2 className="h-6 w-6" /> Nghe lại
+          </button>
+        ) : (
         <div className="mt-1 flex items-center justify-center gap-2">
           <p className="text-xl font-extrabold text-slate-900 sm:text-2xl dark:text-white">
             {q.prompt}
@@ -152,6 +165,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
             </button>
           ) : null}
         </div>
+        )}
         {q.hint ? <p className="mt-1 text-sm font-semibold text-slate-500 dark:text-slate-400">{q.hint}</p> : null}
       </div>
 

@@ -3,7 +3,10 @@ import { SGK_UNITS } from "@/data/sgkUnits";
 import { GRADE_3_LESSONS } from "./grade3";
 import { GRADE_4_LESSONS } from "./grade4";
 import { GRADE_5_LESSONS } from "./grade5";
-import type { UnitLesson } from "./types";
+import { READING_3 } from "./reading3";
+import { READING_4 } from "./reading4";
+import { READING_5 } from "./reading5";
+import type { ReadingPassage, UnitLesson } from "./types";
 
 export * from "./types";
 
@@ -23,7 +26,14 @@ export interface LessonUnit {
   unitNo: number;
   deck: IslandTopic;
   lesson: UnitLesson;
+  reading?: ReadingPassage;
 }
+
+const READING_BY_GRADE: Record<number, Record<number, ReadingPassage>> = {
+  3: READING_3,
+  4: READING_4,
+  5: READING_5,
+};
 
 const CACHE = new Map<number, LessonUnit[]>();
 
@@ -32,10 +42,11 @@ export function getLessonUnits(grade: number): LessonUnit[] {
   if (cached) return cached;
   const lessons = BY_GRADE[grade] ?? [];
   const units = lessons
-    .map((lesson) => {
+    .map((lesson): LessonUnit | null => {
       const id = `g${grade}-u${lesson.u}`;
       const deck = SGK_UNITS.find((d) => d.id === id);
-      return deck ? { id, grade, unitNo: lesson.u, deck, lesson } : null;
+      const reading: ReadingPassage | undefined = READING_BY_GRADE[grade]?.[lesson.u];
+      return deck ? { id, grade, unitNo: lesson.u, deck, lesson, reading } : null;
     })
     .filter((x): x is LessonUnit => x !== null);
   CACHE.set(grade, units);

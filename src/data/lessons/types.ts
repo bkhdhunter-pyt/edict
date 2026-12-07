@@ -31,6 +31,19 @@ export interface UnitLesson {
   };
 }
 
+/** [câu tiếng Anh, nghĩa tiếng Việt] */
+export type ReadingLine = [en: string, vi: string];
+
+/** [câu hỏi, đáp án đúng, ...các đáp án sai] */
+export type ReadingQuestion = [question: string, answer: string, ...wrong: string[]];
+
+/** Bài đọc ngắn của mỗi Unit (tự soạn theo chủ điểm) */
+export interface ReadingPassage {
+  title: string;
+  lines: ReadingLine[];
+  questions: ReadingQuestion[];
+}
+
 export const SOUND_KIND_LABEL: Record<SoundKind, string> = {
   phonics: "Phát âm (Phonics)",
   stress: "Trọng âm (Stress)",

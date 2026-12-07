@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, MessageSquareText, Mic, Trophy, Volume2 } from "lucide-react";
+import { BookOpen, ChevronLeft, Eye, EyeOff, Headphones, MessageSquareText, Mic, ScrollText, Trophy, Volume2 } from "lucide-react";
 import {
   LESSON_GRADES,
   SOUND_KIND_LABEL,
@@ -11,6 +11,8 @@ import {
 } from "@/data/lessons";
 import {
   buildGrammarPractice,
+  buildListeningPractice,
+  buildReadingPractice,
   buildSoundPractice,
   buildUnitTest,
   buildVocabPractice,
@@ -20,10 +22,17 @@ import { QuizRunner, type QuizResult } from "./QuizRunner";
 import { speakEnglishText } from "@/lib/sound";
 import { scrollToSectionSoon } from "@/lib/scroll";
 
-export type LessonPart = "vocab" | "grammar" | "sound" | "test";
+export type LessonPart = "vocab" | "grammar" | "sound" | "listening" | "reading" | "test";
 
 /** XP gốc khi hoàn thành mỗi phần (đạt từ 60% trở lên) */
-export const LESSON_XP: Record<LessonPart, number> = { vocab: 20, grammar: 20, sound: 15, test: 30 };
+export const LESSON_XP: Record<LessonPart, number> = {
+  vocab: 20,
+  grammar: 20,
+  sound: 15,
+  listening: 15,
+  reading: 20,
+  test: 30,
+};
 export const LESSON_PASS = 60;
 
 interface LessonsPanelProps {
@@ -38,7 +47,9 @@ const PARTS: Array<{ id: LessonPart; label: string; emoji: string; icon: React.C
   { id: "vocab", label: "Từ vựng", emoji: "📖", icon: BookOpen, desc: "Học từ, nghe đọc, ghép chữ" },
   { id: "grammar", label: "Mẫu câu", emoji: "💬", icon: MessageSquareText, desc: "Hỏi – đáp theo mẫu, xếp câu" },
   { id: "sound", label: "Phát âm", emoji: "🔊", icon: Mic, desc: "Nghe và phân biệt âm" },
-  { id: "test", label: "Kiểm tra Unit", emoji: "🏆", icon: Trophy, desc: "10 câu tổng hợp" },
+  { id: "listening", label: "Nghe", emoji: "🎧", icon: Headphones, desc: "Nghe từ, nghe câu, nghe hỏi – đáp" },
+  { id: "reading", label: "Đọc hiểu", emoji: "📜", icon: ScrollText, desc: "Đọc bài ngắn, trả lời câu hỏi" },
+  { id: "test", label: "Kiểm tra Unit", emoji: "🏆", icon: Trophy, desc: "12 câu tổng hợp" },
 ];
 
 function stars(pct: number | undefined): string {
@@ -74,6 +85,7 @@ export const LessonsPanel: React.FC<LessonsPanelProps> = ({
   const [questions, setQuestions] = useState<Question[]>([]);
   const [result, setResult] = useState<QuizResult | null>(null);
   const [runKey, setRunKey] = useState(0);
+  const [showVi, setShowVi] = useState(false);
 
   const unitRef = useRef<HTMLDivElement>(null);
   const lessonRef = useRef<HTMLDivElement>(null);
@@ -92,6 +104,8 @@ export const LessonsPanel: React.FC<LessonsPanelProps> = ({
     if (p === "vocab") return buildVocabPractice(u);
     if (p === "grammar") return buildGrammarPractice(u);
     if (p === "sound") return buildSoundPractice(u, label);
+    if (p === "listening") return buildListeningPractice(u);
+    if (p === "reading") return buildReadingPractice(u);
     return buildUnitTest(u, label);
   };
 
@@ -135,7 +149,7 @@ export const LessonsPanel: React.FC<LessonsPanelProps> = ({
           <div>
             <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">📚 Bài Học Theo SGK</h2>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Mỗi Unit có 4 phần: Từ vựng, Mẫu câu, Phát âm và Kiểm tra. Làm đúng từ {LESSON_PASS}% để nhận XP và sao!
+              Mỗi Unit có 6 phần: Từ vựng, Mẫu câu, Phát âm, Nghe, Đọc hiểu và Kiểm tra. Làm đúng từ {LESSON_PASS}% để nhận XP và sao!
             </p>
           </div>
           <div className="flex gap-2">
@@ -194,7 +208,7 @@ export const LessonsPanel: React.FC<LessonsPanelProps> = ({
                     );
                   })}
                   <span className="ml-auto text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
-                    {done === 4 ? "Hoàn thành!" : `${done}/4`}
+                    {done === PARTS.length ? "Hoàn thành!" : `${done}/${PARTS.length}`}
                   </span>
                 </div>
               </button>
@@ -212,7 +226,7 @@ export const LessonsPanel: React.FC<LessonsPanelProps> = ({
           <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">
             {unit.deck.nameEn} <span className="text-base font-bold text-slate-500">— {unit.deck.nameVi.split(": ").pop()}</span>
           </h3>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {PARTS.map((p) => {
               const pct = lessonScores[`${unit.id}:${p.id}`];
               const active = part === p.id;
@@ -364,6 +378,46 @@ export const LessonsPanel: React.FC<LessonsPanelProps> = ({
             </div>
           ) : null}
 
+          {stage === "learn" && part === "listening" ? (
+            <div className="space-y-4 text-center">
+              <div className="text-6xl">🎧</div>
+              <p className="font-extrabold text-slate-800 dark:text-slate-100">
+                Em nghe kỹ rồi chọn đáp án nhé! Bấm nút <span className="text-amber-600">Nghe lại</span> bao nhiêu lần cũng được.
+              </p>
+              <ul className="mx-auto max-w-md space-y-1 text-left text-sm font-semibold text-slate-600 dark:text-slate-300">
+                <li>🔹 Nghe một từ → chọn từ em nghe được</li>
+                <li>🔹 Nghe một câu → chọn từ còn thiếu</li>
+                <li>🔹 Nghe câu hỏi (không nhìn chữ) → chọn câu đáp đúng</li>
+              </ul>
+              <p className="text-xs font-semibold text-slate-500">Mẹo: đeo tai nghe hoặc bật loa to vừa đủ nghe.</p>
+              <button type="button" onClick={startQuiz} className="clay-btn-primary w-full py-3 text-base">
+                Bắt đầu nghe 🎧
+              </button>
+            </div>
+          ) : null}
+
+          {stage === "learn" && part === "reading" && unit.reading ? (
+            <div className="space-y-4">
+              <PassageCard passage={unit.reading} showVi={showVi} onToggleVi={() => setShowVi((v) => !v)} />
+              <button type="button" onClick={startQuiz} className="clay-btn-primary w-full py-3 text-base">
+                Em đọc xong rồi — Trả lời câu hỏi ✏️
+              </button>
+            </div>
+          ) : null}
+
+          {stage === "quiz" && part === "reading" && unit.reading ? (
+            <details className="mb-4 rounded-2xl border-2 border-amber-200 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-900/20" open>
+              <summary className="cursor-pointer text-sm font-extrabold text-amber-900 dark:text-amber-200">
+                📜 Bài đọc: {unit.reading.title} (bấm để ẩn/hiện)
+              </summary>
+              <div className="mt-2 space-y-1 text-sm text-slate-800 dark:text-slate-100">
+                {unit.reading.lines.map(([en]) => (
+                  <p key={en}>{en}</p>
+                ))}
+              </div>
+            </details>
+          ) : null}
+
           {stage === "quiz" ? (
             <QuizRunner key={runKey} questions={questions} soundEnabled={soundEnabled} autoSpeak onFinish={finish} />
           ) : null}
@@ -389,6 +443,45 @@ export const LessonsPanel: React.FC<LessonsPanelProps> = ({
     </div>
   );
 };
+
+const PassageCard: React.FC<{
+  passage: NonNullable<LessonUnit["reading"]>;
+  showVi: boolean;
+  onToggleVi: () => void;
+}> = ({ passage, showVi, onToggleVi }) => (
+  <div className="rounded-3xl border-2 border-amber-200 bg-amber-50/60 p-4 dark:border-amber-800 dark:bg-amber-900/20">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h4 className="text-lg font-extrabold text-amber-950 dark:text-amber-100">📜 {passage.title}</h4>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => speakEnglishText(passage.lines.map(([en]) => en).join(" "), "en-US", 0.85)}
+          className="clay-btn-ghost inline-flex items-center gap-1 px-3 py-1.5 text-xs text-sky-700 dark:text-sky-300"
+        >
+          <Volume2 className="h-4 w-4" /> Nghe cả bài
+        </button>
+        <button
+          type="button"
+          onClick={onToggleVi}
+          className="clay-btn-ghost inline-flex items-center gap-1 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200"
+        >
+          {showVi ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />} {showVi ? "Ẩn nghĩa" : "Xem nghĩa"}
+        </button>
+      </div>
+    </div>
+    <div className="space-y-2">
+      {passage.lines.map(([en, vi]) => (
+        <div key={en} className="flex items-start gap-2">
+          <SpeakBtn text={en} small />
+          <div>
+            <p className="font-bold leading-relaxed text-slate-900 dark:text-white">{en}</p>
+            {showVi ? <p className="text-sm text-slate-600 dark:text-slate-300">{vi}</p> : null}
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 const ResultCard: React.FC<{ result: QuizResult; part: LessonPart; onRetry: () => void; onNext: () => void }> = ({
   result,

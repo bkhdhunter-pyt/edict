@@ -7,7 +7,7 @@ import { getLessonUnits } from "@/data/lessons";
  * Dùng bộ sinh số ngẫu nhiên có "hạt giống" để mọi bé trong một trận đấu nhận đúng cùng bộ câu hỏi.
  */
 
-export type QuestionTag = "vocab" | "grammar" | "sound";
+export type QuestionTag = "vocab" | "grammar" | "sound" | "listening" | "reading";
 
 export interface ChoiceQuestion {
   kind: "choice";
@@ -23,6 +23,8 @@ export interface ChoiceQuestion {
   answer: string;
   /** Giải thích sau khi trả lời */
   explainVi?: string;
+  /** Bài nghe: giấu chữ, chỉ cho nghe (hiện chữ sau khi trả lời) */
+  listen?: boolean;
 }
 
 export interface OrderQuestion {
@@ -223,6 +225,85 @@ export function classifyQuestion(item: string, groups: SoundGroup[], kindLabel: 
   };
 }
 
+/* ---------------- Nghe ---------------- */
+
+const withEmoji = (w: WordEntry) => (w.emoji ? `${w.emoji} ${w.word}` : w.word);
+
+/** Nghe một từ → chọn từ (kèm hình) */
+export function listenWordQuestion(word: WordEntry, pool: WordEntry[], rng: Rng): ChoiceQuestion {
+  const others = otherWords(word, pool, rng, 3);
+  return {
+    kind: "choice",
+    tag: "listening",
+    listen: true,
+    prompt: word.word,
+    hint: "🎧 Nghe rồi chọn từ em nghe được",
+    speak: word.word,
+    options: shuffle([withEmoji(word), ...others.map(withEmoji)], rng),
+    answer: withEmoji(word),
+    explainVi: `${word.word} = ${word.meaningVi}`,
+  };
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Nghe câu ví dụ → chọn từ còn thiếu */
+export function listenMissingQuestion(word: WordEntry, pool: WordEntry[], rng: Rng): ChoiceQuestion | null {
+  const sentence = word.examples[0]?.en;
+  if (!sentence) return null;
+  const re = new RegExp(`\\b${escapeRegExp(word.word)}\\b`, "i");
+  if (!re.test(sentence)) return null;
+  const others = otherWords(word, pool, rng, 3);
+  return {
+    kind: "choice",
+    tag: "listening",
+    prompt: sentence.replace(re, "_____"),
+    hint: "🎧 Nghe câu rồi chọn từ còn thiếu",
+    speak: sentence,
+    options: shuffle([word.word, ...others.map((w) => w.word)], rng),
+    answer: word.word,
+    explainVi: `${sentence} — ${word.examples[0].vi}`,
+  };
+}
+
+/** Nghe câu hỏi (không nhìn chữ) → chọn câu đáp đúng */
+export function listenReplyQuestion(d: Dialogue, foreignAnswers: string[], rng: Rng): ChoiceQuestion {
+  const q = replyQuestion(d, foreignAnswers, rng);
+  return { ...q, tag: "listening", listen: true, hint: "🎧 Nghe câu hỏi rồi chọn câu đáp đúng" };
+}
+
+/* ---------------- Đọc hiểu ---------------- */
+
+export function readingQuestions(unit: LessonUnit, rng: Rng): Question[] {
+  const passage = unit.reading;
+  if (!passage) return [];
+  const out: Question[] = passage.questions.map(([question, answer, ...wrong]) => ({
+    kind: "choice" as const,
+    tag: "reading" as const,
+    prompt: question,
+    hint: "📖 Đọc bài rồi chọn câu trả lời đúng",
+    speak: question,
+    options: shuffle([answer, ...wrong], rng),
+    answer,
+  }));
+  // Thêm 2 câu xếp lại câu trong bài
+  const lines = shuffle(
+    passage.lines.filter(([en]) => {
+      const n = en.split(/\s+/).length;
+      return n >= 4 && n <= 9 && !en.includes('"');
+    }),
+    rng
+  ).slice(0, 2);
+  for (const [en, vi] of lines) {
+    let t = shuffle(en.split(/\s+/), rng);
+    for (let i = 0; i < 4 && t.join(" ") === en; i++) t = shuffle(en.split(/\s+/), rng);
+    out.push({ kind: "order", tag: "reading", prompt: vi, hint: "Xếp lại câu có trong bài đọc", tokens: t, answer: en, speak: en });
+  }
+  return out;
+}
+
 /* ---------------- Bộ câu hỏi cho từng phần ---------------- */
 
 function foreignAnswersFor(unit: LessonUnit): string[] {
@@ -266,12 +347,39 @@ export function buildSoundPractice(unit: LessonUnit, kindLabel: string, rng: Rng
     .map((item) => classifyQuestion(item, groups, kindLabel, rng));
 }
 
-/** Bài kiểm tra cuối Unit: 10 câu trộn cả 3 phần */
+export function buildListeningPractice(unit: LessonUnit, rng: Rng = Math.random): Question[] {
+  const words = unit.deck.words;
+  const out: Question[] = [];
+  const picked = shuffle(words, rng);
+  picked.slice(0, 4).forEach((w) => out.push(listenWordQuestion(w, words, rng)));
+  let missing = 0;
+  for (const w of picked.slice(4).concat(picked.slice(0, 4))) {
+    if (missing >= 3) break;
+    const q = listenMissingQuestion(w, words, rng);
+    if (q) {
+      out.push(q);
+      missing++;
+    }
+  }
+  const foreign = foreignAnswersFor(unit);
+  unit.lesson.grammar.dialogues.forEach((d) => out.push(listenReplyQuestion(d, foreign, rng)));
+  return shuffle(out, rng).slice(0, 10);
+}
+
+export function buildReadingPractice(unit: LessonUnit, rng: Rng = Math.random): Question[] {
+  return readingQuestions(unit, rng);
+}
+
+/** Bài kiểm tra cuối Unit: 12 câu trộn tất cả các phần */
 export function buildUnitTest(unit: LessonUnit, kindLabel: string, rng: Rng = Math.random): Question[] {
-  const vocab = buildVocabPractice(unit, rng).slice(0, 4);
-  const grammar = buildGrammarPractice(unit, rng).slice(0, 4);
+  const vocab = buildVocabPractice(unit, rng).slice(0, 3);
+  const grammar = buildGrammarPractice(unit, rng).slice(0, 3);
   const sound = buildSoundPractice(unit, kindLabel, rng).slice(0, 2);
-  return shuffle([...vocab, ...grammar, ...sound], rng);
+  const listening = buildListeningPractice(unit, rng).slice(0, 2);
+  const reading = readingQuestions(unit, rng)
+    .filter((q) => q.kind === "choice")
+    .slice(0, 2);
+  return [...shuffle([...vocab, ...grammar, ...sound, ...listening], rng), ...reading];
 }
 
 /**
@@ -289,12 +397,14 @@ export function buildArenaQuestions(seed: string, grade: number, count = 10, kin
     const unit = pick(units, rng);
     const roll = rng();
     let q: ChoiceQuestion;
-    if (roll < 0.3) {
+    if (roll < 0.25) {
       q = meaningQuestion(pick(unit.deck.words, rng), unit.deck.words, rng);
-    } else if (roll < 0.55) {
+    } else if (roll < 0.45) {
       q = reverseQuestion(pick(unit.deck.words, rng), unit.deck.words, rng);
-    } else if (roll < 0.85) {
+    } else if (roll < 0.7) {
       q = replyQuestion(pick(unit.lesson.grammar.dialogues, rng), foreignAnswersFor(unit), rng);
+    } else if (roll < 0.88) {
+      q = listenWordQuestion(pick(unit.deck.words, rng), unit.deck.words, rng);
     } else {
       const items = unit.lesson.sound.groups.flatMap(([, l]) => l);
       q = classifyQuestion(pick(items, rng), unit.lesson.sound.groups, kindLabel, rng);

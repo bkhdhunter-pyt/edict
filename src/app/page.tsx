@@ -635,6 +635,8 @@ export default function HomePage(): React.JSX.Element {
           vocab: "Từ vựng",
           grammar: "Mẫu câu",
           sound: "Phát âm",
+          listening: "Nghe",
+          reading: "Đọc hiểu",
           test: "Kiểm tra",
         };
         awardXp(
