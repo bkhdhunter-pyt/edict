@@ -127,9 +127,9 @@ const duelKey = (code: string, id: string) => `edict:arena:duel:${code}:${id}`;
 const duelResultKey = (code: string, id: string, memberId: string) =>
   `edict:arena:duel:${code}:${id}:r:${memberId}`;
 
-/** Lớp dùng để ra đề (bài học có cho lớp 3–5) */
+/** Lớp dùng để ra đề (bài học có cho lớp 3–9) */
 function lessonGradeFor(grade: number): number {
-  return grade <= 3 ? 3 : grade >= 5 ? 5 : grade;
+  return grade <= 3 ? 3 : grade >= 9 ? 9 : Math.round(grade);
 }
 
 function lastDays(today: string, n: number): string[] {

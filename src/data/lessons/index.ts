@@ -3,20 +3,32 @@ import { SGK_UNITS } from "@/data/sgkUnits";
 import { GRADE_3_LESSONS } from "./grade3";
 import { GRADE_4_LESSONS } from "./grade4";
 import { GRADE_5_LESSONS } from "./grade5";
+import { GRADE_6_LESSONS } from "./grade6";
+import { GRADE_7_LESSONS } from "./grade7";
+import { GRADE_8_LESSONS } from "./grade8";
+import { GRADE_9_LESSONS } from "./grade9";
 import { READING_3 } from "./reading3";
 import { READING_4 } from "./reading4";
 import { READING_5 } from "./reading5";
+import { READING_6 } from "./reading6";
+import { READING_7 } from "./reading7";
+import { READING_8 } from "./reading8";
+import { READING_9 } from "./reading9";
 import type { ReadingPassage, UnitLesson } from "./types";
 
 export * from "./types";
 
 /** Các lớp đã có bài học đầy đủ */
-export const LESSON_GRADES = [3, 4, 5] as const;
+export const LESSON_GRADES = [3, 4, 5, 6, 7, 8, 9] as const;
 
 const BY_GRADE: Record<number, UnitLesson[]> = {
   3: GRADE_3_LESSONS,
   4: GRADE_4_LESSONS,
   5: GRADE_5_LESSONS,
+  6: GRADE_6_LESSONS,
+  7: GRADE_7_LESSONS,
+  8: GRADE_8_LESSONS,
+  9: GRADE_9_LESSONS,
 };
 
 export interface LessonUnit {
@@ -33,6 +45,10 @@ const READING_BY_GRADE: Record<number, Record<number, ReadingPassage>> = {
   3: READING_3,
   4: READING_4,
   5: READING_5,
+  6: READING_6,
+  7: READING_7,
+  8: READING_8,
+  9: READING_9,
 };
 
 const CACHE = new Map<number, LessonUnit[]>();
@@ -59,8 +75,8 @@ export function findLessonUnit(id: string): LessonUnit | undefined {
   return getLessonUnits(Number(m[1])).find((u) => u.unitNo === Number(m[2]));
 }
 
-/** Lớp gần nhất có bài học cho bé (lớp 6+ dùng bài lớp 5 để ôn) */
+/** Lớp có bài học gần nhất với lớp của bé (lớp 3–9) */
 export function lessonGradeFor(grade?: number): number {
   if (!grade || grade <= 3) return 3;
-  return grade >= 5 ? 5 : grade;
+  return grade >= 9 ? 9 : Math.round(grade);
 }

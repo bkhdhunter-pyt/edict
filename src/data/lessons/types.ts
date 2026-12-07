@@ -1,5 +1,5 @@
 /**
- * Bài học theo Unit (sách Global Success lớp 3–5).
+ * Bài học theo Unit (sách Global Success lớp 3–9).
  * Mỗi Unit có 3 phần giống giáo trình: Từ vựng (lấy từ bộ từ của Unit), Mẫu câu và Phát âm.
  * Nội dung tự soạn, chỉ bám theo chủ điểm của chương trình.
  */
