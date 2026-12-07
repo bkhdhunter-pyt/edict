@@ -27,6 +27,8 @@ interface QuizRunnerProps {
   onFinish: (result: QuizResult) => void;
   /** Điểm hiển thị trong lúc thi đấu */
   scoreOf?: (answers: QuizAnswerLog[]) => number;
+  /** Gọi sau mỗi câu trả lời (để ghi Sổ lỗi sai) */
+  onAnswer?: (question: Question, correct: boolean) => void;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9']/g, "");
@@ -38,6 +40,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   autoSpeak = false,
   onFinish,
   scoreOf,
+  onAnswer,
 }) => {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<QuizAnswerLog[]>([]);
@@ -86,6 +89,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     setPicked(value);
     const next = [...answers, { correct: ok, ms }];
     setAnswers(next);
+    onAnswer?.(q, ok);
     playUiTone(ok ? "correct" : "wrong", soundEnabled);
     if (!ok && soundEnabled && q.speak && !timed) speakEnglishText(q.speak);
     if (timed) {

@@ -3,73 +3,7 @@
 import React, { useState, useCallback } from "react";
 import { Mic, MicOff, Volume2, Star, Sparkles } from "lucide-react";
 import { speakEnglishText, playUiTone } from "@/lib/sound";
-
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-  confidence: number;
-}
-
-interface SpeechRecognitionResultLike {
-  0: SpeechRecognitionAlternativeLike;
-  length: number;
-}
-
-interface SpeechRecognitionEventLike {
-  results: {
-    0: SpeechRecognitionResultLike;
-    length: number;
-  };
-}
-
-interface SpeechRecognitionInstance {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start: () => void;
-  stop: () => void;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-}
-
-function normalizeSpeech(input: string): string {
-  return input
-    .toLowerCase()
-    .replace(/[^a-z0-9\s']/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function computeSimilarityScore(target: string, spoken: string): number {
-  const a = normalizeSpeech(target);
-  const b = normalizeSpeech(spoken);
-  if (!a || !b) return 0;
-  if (a === b) return 100;
-
-  const rows = a.length + 1;
-  const cols = b.length + 1;
-  const dp: number[][] = Array.from({ length: rows }, () =>
-    new Array<number>(cols).fill(0)
-  );
-
-  for (let i = 0; i < rows; i++) dp[i][0] = i;
-  for (let j = 0; j < cols; j++) dp[0][j] = j;
-
-  for (let i = 1; i < rows; i++) {
-    for (let j = 1; j < cols; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      dp[i][j] = Math.min(
-        dp[i - 1][j] + 1,
-        dp[i][j - 1] + 1,
-        dp[i - 1][j - 1] + cost
-      );
-    }
-  }
-
-  const distance = dp[a.length][b.length];
-  const maxLen = Math.max(a.length, b.length);
-  return Math.max(0, Math.round(((maxLen - distance) / maxLen) * 100));
-}
+import { computeSimilarityScore, getSpeechRecognition } from "@/lib/speech";
 
 interface PronunciationPracticeProps {
   word: string;
@@ -99,11 +33,7 @@ export const PronunciationPractice: React.FC<PronunciationPracticeProps> = ({
 
   const handleStartRecording = useCallback(() => {
     if (typeof window === "undefined") return;
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionInstance;
-      webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
-    };
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    const SpeechRec = getSpeechRecognition();
 
     if (!SpeechRec) {
       setUnsupportedMsg(

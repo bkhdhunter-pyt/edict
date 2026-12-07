@@ -165,6 +165,8 @@ export function loadProgress(): LearnerProgress {
       weekKey: getWeekKey(),
       xpHistory: parsed.xpHistory ?? {},
       lessonScores: parsed.lessonScores ?? {},
+      mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : [],
+      studyLog: parsed.studyLog ?? {},
       lastStudyDate,
       decayCheckedDate: today,
       lastDecay:

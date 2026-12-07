@@ -25,6 +25,7 @@ import {
 } from "@/lib/familyStore";
 import { calculateLevelInfo } from "@/features/progression/xpEngine";
 import { applyInactivityDecay } from "@/features/progression/xpRules";
+import { buildChildReport } from "@/lib/familyReport";
 
 const MAX_MEMBERS = 8;
 const MAX_FAILS = 5;
@@ -340,6 +341,34 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         daily,
         duels,
       });
+    }
+
+    /* ---------- Góc Phụ huynh: tóm tắt việc học của từng bé ---------- */
+    if (action === "familyReport") {
+      const family = await loadFamily(kv, session.code);
+      if (!family) return bad("Không tìm thấy gia đình.", 404);
+      const today = todayVn();
+      const week = lastDays(today, 7);
+      const children = await Promise.all(
+        family.members.map(async (m) => {
+          const data = await kv.get<MemberData>(memberDataKey(session.code, m.id));
+          const arenaDays = (
+            await Promise.all(week.map((d) => kv.get<ArenaResult>(dailyKey(session.code, d, m.id))))
+          ).filter((r) => r && !r.pending).length;
+          return {
+            ...publicMember(m),
+            ...summarize(data),
+            lastStudyDate:
+              typeof (data?.progress as Record<string, unknown> | undefined)?.lastStudyDate === "string"
+                ? ((data?.progress as Record<string, unknown>).lastStudyDate as string)
+                : "",
+            updatedAt: data?.updatedAt ?? 0,
+            arenaDays7: arenaDays,
+            report: buildChildReport(data?.progress, today),
+          };
+        })
+      );
+      return NextResponse.json({ today, children });
     }
 
     /* Bắt đầu lượt thi: ghi nhận ngay để không thoát ra làm lại cùng đề */

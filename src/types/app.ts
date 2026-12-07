@@ -125,6 +125,10 @@ export interface LearnerProgress {
   decayCheckedDate?: string;
   /** Điểm cao nhất (%) từng phần bài học: "g3-u1:vocab" → 90 */
   lessonScores?: Record<string, number>;
+  /** Sổ lỗi sai: các câu bé làm sai trong bài học, ôn lại tới khi đúng */
+  mistakes?: MistakeEntry[];
+  /** XP kiếm được theo ngày (giữ 30 ngày gần nhất) cho trang Phụ huynh */
+  studyLog?: Record<string, number>;
   /** Lần trừ điểm gần nhất (để báo cho bé) */
   lastDecay?: { date: string; amount: number; days: number };
 }
@@ -146,4 +150,16 @@ export interface LevelRankInfo {
   xpNeededForNext: number;
   progressPercent: number;
   totalXp: number;
+}
+
+export interface MistakeEntry {
+  /** Mã ổn định của câu hỏi */
+  id: string;
+  unitId: string;
+  part: string;
+  q: import("@/features/lessons/exercises").Question;
+  /** Số lần làm sai */
+  wrong: number;
+  /** Ngày sai gần nhất */
+  at: string;
 }

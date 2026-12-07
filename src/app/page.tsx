@@ -30,12 +30,15 @@ import { ENCOURAGEMENT_QUOTES, getRandomQuote } from "@/data/encouragements";
 import { ISLAND_TOPICS, findSeedWord } from "@/data/islands";
 import { scrollToSectionSoon } from "@/lib/scroll";
 import { LessonsPanel, LESSON_PASS, LESSON_XP, type LessonPart } from "@/features/lessons/LessonsPanel";
+import { addMistakes, removeMistakes } from "@/features/lessons/mistakes";
+import type { Question } from "@/features/lessons/exercises";
 import type { LessonUnit } from "@/data/lessons";
 import { ArenaPanel } from "@/features/arena/ArenaPanel";
 import {
   DECAY_GRACE_DAYS,
   activityKey,
   computeReward,
+  logStudyXp,
   recordActivity,
 } from "@/features/progression/xpRules";
 import { lookupWord } from "@/lib/lookup";
@@ -78,6 +81,7 @@ import { OutfitContext, isOutfitUnlocked } from "@/components/outfits";
 import { LevelContext } from "@/components/evolution";
 import { FamilyGate } from "@/features/family/FamilyGate";
 import { LeaderboardPanel } from "@/features/family/LeaderboardPanel";
+import { ParentPanel } from "@/features/family/ParentPanel";
 import {
   type FamilySession,
   type MemberDataPayload,
@@ -372,6 +376,7 @@ export default function HomePage(): React.JSX.Element {
           weekKey: thisWeek,
           level: nextLevelInfo.level,
           xpHistory: recordActivity(prev.xpHistory, activityKey, today),
+          studyLog: logStudyXp(prev.studyLog, today, amount),
           lastStudyDate: today,
           decayCheckedDate: today,
           wordsLookedUp:
@@ -617,6 +622,35 @@ export default function HomePage(): React.JSX.Element {
     [awardXp]
   );
 
+  const handleMistake = useCallback((question: Question, unitId: string, part: string) => {
+    setProgress((prev) => {
+      const updated: LearnerProgress = {
+        ...prev,
+        mistakes: addMistakes(prev.mistakes, [{ q: question, unitId, part }], getTodayIso()),
+      };
+      saveProgress(updated);
+      return updated;
+    });
+  }, []);
+
+  const handleMistakeFixed = useCallback((id: string) => {
+    setProgress((prev) => {
+      if (!prev.mistakes?.some((m) => m.id === id)) return prev;
+      const updated: LearnerProgress = { ...prev, mistakes: removeMistakes(prev.mistakes, [id]) };
+      saveProgress(updated);
+      return updated;
+    });
+  }, []);
+
+  const handleReviewFinished = useCallback(
+    (fixed: number) => {
+      if (fixed > 0) {
+        awardXp(Math.min(20, 5 + fixed * 2), `Sửa ${fixed} lỗi sai trong Sổ lỗi sai`, undefined, activityKey("review", getTodayIso()));
+      }
+    },
+    [awardXp]
+  );
+
   const handleLessonComplete = useCallback(
     (unit: LessonUnit, part: LessonPart, percent: number) => {
       const key = `${unit.id}:${part}`;
@@ -637,6 +671,7 @@ export default function HomePage(): React.JSX.Element {
           sound: "Phát âm",
           listening: "Nghe",
           reading: "Đọc hiểu",
+          speaking: "Luyện nói",
           test: "Kiểm tra",
         };
         awardXp(
@@ -985,6 +1020,10 @@ export default function HomePage(): React.JSX.Element {
             soundEnabled={progress.soundEnabled}
             lessonScores={progress.lessonScores ?? {}}
             onLessonComplete={handleLessonComplete}
+            mistakes={progress.mistakes ?? []}
+            onMistake={handleMistake}
+            onMistakeFixed={handleMistakeFixed}
+            onReviewFinished={handleReviewFinished}
           />
         ) : null}
 
@@ -1111,6 +1150,7 @@ export default function HomePage(): React.JSX.Element {
             }}
           />
         ) : null}
+        {activeTab === "family" && session ? <ParentPanel key={session.code} session={session} /> : null}
       </main>
 
       {/* Thông báo +XP lấp lánh góc dưới */}

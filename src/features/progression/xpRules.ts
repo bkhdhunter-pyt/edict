@@ -84,6 +84,18 @@ export function recordActivity(
   return { ...(history ?? {}), [activityKey]: [(rec?.[0] ?? 0) + 1, today] };
 }
 
+/** Cộng XP vào nhật ký theo ngày, chỉ giữ 30 ngày gần nhất */
+export function logStudyXp(
+  log: Record<string, number> | undefined,
+  today: string,
+  amount: number
+): Record<string, number> {
+  const next = { ...(log ?? {}), [today]: (log?.[today] ?? 0) + amount };
+  const days = Object.keys(next).sort();
+  for (const d of days.slice(0, Math.max(0, days.length - 30))) delete next[d];
+  return next;
+}
+
 /** Chuẩn hoá chữ trong mã hoạt động */
 export function activityKey(kind: string, id: string): string {
   return `${kind}:${id.trim().toLowerCase().slice(0, 60)}`;
