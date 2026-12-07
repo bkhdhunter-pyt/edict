@@ -3,6 +3,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  /* Trình duyệt không được tự đổi màu trang sang tối (chế độ tối do app tự lo) */
+  color-scheme: only light;
   --bg-ocean: #f0f9ff;
   --bg-card: #ffffff;
   --text-main: #0f172a;
@@ -15,6 +17,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --bg-ocean: #091224;
   --bg-card: #111f3a;
   --text-main: #f8fafc;

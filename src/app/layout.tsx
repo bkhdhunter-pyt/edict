@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Baloo_2, Nunito } from "next/font/google";
 import "./globals.css";
 
@@ -20,6 +20,11 @@ export const metadata: Metadata = {
   title: "eDict — Đảo Từ Vựng Ánh Sao | Học & Tra Từ Tiếng Anh Cấp 2",
   description:
     "Ứng dụng tra từ điển tiếng Anh AI, luyện phát âm, 3D Flashcard, Mini-game và chinh phục 100 Level trên Bản Đồ Đảo Từ Vựng Ánh Sao dành cho học sinh THCS.",
+};
+
+/** Giữ đúng giao diện sáng của app: không cho trình duyệt tự "ép tối" trang */
+export const viewport: Viewport = {
+  colorScheme: "only light",
 };
 
 export default function RootLayout({
