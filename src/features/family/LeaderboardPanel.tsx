@@ -296,6 +296,8 @@ XP, Level và Sổ tay của em vẫn giữ nguyên.`
           <li>Mỗi thẻ từ, mỗi bài trò chơi, mỗi Boss: <strong>lần đầu được nhiều XP nhất</strong> (thẻ Flashcard 15 XP), các lần ôn sau giảm dần 15 → 10 → 6 → 3, từ lần thứ 5 chỉ còn 1 XP.</li>
           <li>Mỗi phần chỉ được tính điểm <strong>1 lần mỗi ngày</strong> — học bài mới sẽ lên level nhanh hơn ôn mãi một bài.</li>
           <li>Mỗi ngày nhận điểm tối đa 20 từ tra mới, 15 lần phát âm, 10 câu tự đặt, 5 câu hỏi ngữ pháp.</li>
+          <li>Bài Học: mỗi phần làm đúng từ 60% được XP (Từ vựng 20, Mẫu câu 20, Phát âm 15, Kiểm tra Unit 30).</li>
+          <li>Đấu Trường: Thử thách hôm nay 10–30 XP (1 lượt/ngày), tham gia thách đấu 10 XP, thắng thêm 20 XP.</li>
           <li>Nghỉ học quá 2 ngày liền: từ ngày thứ 3, mỗi ngày bị trừ 2% tổng XP.</li>
         </ul>
       </div>

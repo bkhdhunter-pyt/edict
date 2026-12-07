@@ -96,6 +96,59 @@ function summarize(data: MemberData | null) {
   };
 }
 
+/* ---------- Đấu trường ---------- */
+
+interface ArenaResult {
+  /** Đã vào thi nhưng chưa nộp bài (thoát giữa chừng = 0 điểm) */
+  pending?: boolean;
+  score: number;
+  correct: number;
+  total: number;
+  ms: number;
+  grade: number;
+  at: number;
+}
+
+interface Duel {
+  id: string;
+  seed: string;
+  grade: number;
+  from: string;
+  to: string;
+  createdAt: number;
+}
+
+const ARENA_TTL = 60 * 60 * 24 * 10; // 10 ngày
+const MAX_DUELS = 30;
+const dailyKey = (code: string, day: string, memberId: string) => `edict:arena:d:${code}:${day}:${memberId}`;
+const duelIndexKey = (code: string) => `edict:arena:duels:${code}`;
+const duelKey = (code: string, id: string) => `edict:arena:duel:${code}:${id}`;
+const duelResultKey = (code: string, id: string, memberId: string) =>
+  `edict:arena:duel:${code}:${id}:r:${memberId}`;
+
+/** Lớp dùng để ra đề (bài học có cho lớp 3–5) */
+function lessonGradeFor(grade: number): number {
+  return grade <= 3 ? 3 : grade >= 5 ? 5 : grade;
+}
+
+function lastDays(today: string, n: number): string[] {
+  const base = new Date(`${today}T00:00:00Z`).getTime();
+  return Array.from({ length: n }, (_, i) => new Date(base - i * 86_400_000).toISOString().slice(0, 10));
+}
+
+function cleanArenaResult(body: Body): ArenaResult | null {
+  const total = Number(body.total);
+  const correct = Number(body.correct);
+  const score = Number(body.score);
+  const ms = Number(body.ms);
+  const grade = Number(body.grade);
+  if (![total, correct, score, ms, grade].every(Number.isFinite)) return null;
+  if (!Number.isInteger(total) || total < 1 || total > 20) return null;
+  if (!Number.isInteger(correct) || correct < 0 || correct > total) return null;
+  if (score < 0 || score > correct * 150 || ms < 0 || ms > 3_600_000) return null;
+  return { score: Math.round(score), correct, total, ms: Math.round(ms), grade: lessonGradeFor(grade), at: Date.now() };
+}
+
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const kv = getKv();
   if (!kv) return bad(NOT_CONFIGURED_MESSAGE, 503);
@@ -250,6 +303,126 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         member: publicMember(member),
         members: to.members.map(publicMember),
       });
+    }
+
+    /* ---------- Đấu trường: thử thách hằng ngày + thách đấu anh chị em ---------- */
+    if (action === "arenaState") {
+      const family = await loadFamily(kv, session.code);
+      if (!family) return bad("Không tìm thấy gia đình.", 404);
+      const today = todayVn();
+      const days = lastDays(today, 7);
+      const daily: Record<string, Record<string, ArenaResult>> = {};
+      await Promise.all(
+        days.flatMap((d) =>
+          family.members.map(async (m) => {
+            const r = await kv.get<ArenaResult>(dailyKey(session.code, d, m.id));
+            if (r) (daily[d] ??= {})[m.id] = r;
+          })
+        )
+      );
+      const ids = (await kv.get<string[]>(duelIndexKey(session.code))) ?? [];
+      const duels = (
+        await Promise.all(
+          ids.map(async (id) => {
+            const duel = await kv.get<Duel>(duelKey(session.code, id));
+            if (!duel) return null;
+            const [a, b] = await Promise.all([
+              kv.get<ArenaResult>(duelResultKey(session.code, id, duel.from)),
+              kv.get<ArenaResult>(duelResultKey(session.code, id, duel.to)),
+            ]);
+            return { ...duel, results: { [duel.from]: a, [duel.to]: b } };
+          })
+        )
+      ).filter(Boolean);
+      return NextResponse.json({
+        today,
+        members: family.members.map(publicMember),
+        daily,
+        duels,
+      });
+    }
+
+    /* Bắt đầu lượt thi: ghi nhận ngay để không thoát ra làm lại cùng đề */
+    if (action === "arenaStart") {
+      const family = await loadFamily(kv, session.code);
+      const me = family?.members.find((m) => m.id === session.memberId);
+      if (!me) return bad("Không tìm thấy hồ sơ.", 404);
+      let key: string;
+      let ttl = ARENA_TTL;
+      if (body.kind === "duel") {
+        const id = String(body.duelId ?? "").slice(0, 20);
+        const duel = await kv.get<Duel>(duelKey(session.code, id));
+        if (!duel) return bad("Trận thách đấu đã hết hạn.", 404);
+        if (duel.from !== me.id && duel.to !== me.id) return bad("Đây không phải trận của em.", 403);
+        key = duelResultKey(session.code, id, me.id);
+        ttl = ARENA_TTL * 2;
+      } else {
+        key = dailyKey(session.code, todayVn(), me.id);
+      }
+      if (await kv.get(key)) return bad("Em đã dùng lượt này rồi!", 409);
+      const placeholder: ArenaResult = {
+        pending: true,
+        score: 0,
+        correct: 0,
+        total: 10,
+        ms: 0,
+        grade: lessonGradeFor(me.grade),
+        at: Date.now(),
+      };
+      await kv.set(key, placeholder, ttl);
+      return NextResponse.json({ ok: true, today: todayVn() });
+    }
+
+    if (action === "arenaSubmitDaily") {
+      const result = cleanArenaResult(body);
+      if (!result) return bad("Kết quả không hợp lệ.");
+      const today = todayVn();
+      const key = dailyKey(session.code, today, session.memberId);
+      const prevDaily = await kv.get<ArenaResult>(key);
+      if (!prevDaily) return bad("Em cần bấm Vào thi trước đã.", 409);
+      if (!prevDaily.pending) return bad("Hôm nay em đã thi rồi, mai quay lại nhé!", 409);
+      const family = await loadFamily(kv, session.code);
+      const me = family?.members.find((m) => m.id === session.memberId);
+      if (me) result.grade = lessonGradeFor(me.grade);
+      await kv.set(key, result, ARENA_TTL);
+      return NextResponse.json({ ok: true, today });
+    }
+
+    if (action === "duelCreate") {
+      const family = await loadFamily(kv, session.code);
+      const me = family?.members.find((m) => m.id === session.memberId);
+      const rival = family?.members.find((m) => m.id === body.opponentId);
+      if (!family || !me) return bad("Không tìm thấy hồ sơ.", 404);
+      if (!rival || rival.id === me.id) return bad("Hãy chọn một bạn khác trong gia đình để thách đấu nhé!");
+      const ids = (await kv.get<string[]>(duelIndexKey(session.code))) ?? [];
+      const duel: Duel = {
+        id: randomUUID().slice(0, 10),
+        seed: randomUUID(),
+        grade: Math.min(lessonGradeFor(me.grade), lessonGradeFor(rival.grade)),
+        from: me.id,
+        to: rival.id,
+        createdAt: Date.now(),
+      };
+      await kv.set(duelKey(session.code, duel.id), duel, ARENA_TTL * 2);
+      await kv.set(duelIndexKey(session.code), [duel.id, ...ids].slice(0, MAX_DUELS), ARENA_TTL * 2);
+      return NextResponse.json({ duel });
+    }
+
+    if (action === "duelSubmit") {
+      const id = String(body.duelId ?? "").slice(0, 20);
+      const duel = await kv.get<Duel>(duelKey(session.code, id));
+      if (!duel) return bad("Trận thách đấu đã hết hạn.", 404);
+      if (duel.from !== session.memberId && duel.to !== session.memberId) {
+        return bad("Đây không phải trận của em.", 403);
+      }
+      const result = cleanArenaResult(body);
+      if (!result) return bad("Kết quả không hợp lệ.");
+      const key = duelResultKey(session.code, id, session.memberId);
+      const prevDuel = await kv.get<ArenaResult>(key);
+      if (!prevDuel) return bad("Em cần bấm vào đấu trước đã.", 409);
+      if (!prevDuel.pending) return bad("Em đã đấu trận này rồi!", 409);
+      await kv.set(key, result, ARENA_TTL * 2);
+      return NextResponse.json({ ok: true });
     }
 
     if (action === "logout") {

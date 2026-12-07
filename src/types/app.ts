@@ -123,6 +123,8 @@ export interface LearnerProgress {
   lastStudyDate?: string;
   /** Ngày gần nhất đã kiểm tra trừ điểm vắng học */
   decayCheckedDate?: string;
+  /** Điểm cao nhất (%) từng phần bài học: "g3-u1:vocab" → 90 */
+  lessonScores?: Record<string, number>;
   /** Lần trừ điểm gần nhất (để báo cho bé) */
   lastDecay?: { date: string; amount: number; days: number };
 }

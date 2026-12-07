@@ -18,6 +18,7 @@ import {
   Sun,
   Trophy,
   LogOut,
+  GraduationCap,
 } from "lucide-react";
 import type {
   EncouragementQuote,
@@ -28,6 +29,9 @@ import type {
 import { ENCOURAGEMENT_QUOTES, getRandomQuote } from "@/data/encouragements";
 import { ISLAND_TOPICS, findSeedWord } from "@/data/islands";
 import { scrollToSectionSoon } from "@/lib/scroll";
+import { LessonsPanel, LESSON_PASS, LESSON_XP, type LessonPart } from "@/features/lessons/LessonsPanel";
+import type { LessonUnit } from "@/data/lessons";
+import { ArenaPanel } from "@/features/arena/ArenaPanel";
 import {
   DECAY_GRACE_DAYS,
   activityKey,
@@ -148,6 +152,7 @@ const PersonalNotebookPanel = dynamic(
 
 type NavTab =
   | "dictionary"
+  | "lessons"
   | "islands"
   | "flashcards"
   | "games"
@@ -612,6 +617,37 @@ export default function HomePage(): React.JSX.Element {
     [awardXp]
   );
 
+  const handleLessonComplete = useCallback(
+    (unit: LessonUnit, part: LessonPart, percent: number) => {
+      const key = `${unit.id}:${part}`;
+      setProgress((prev) => {
+        const best = prev.lessonScores?.[key] ?? -1;
+        if (percent <= best) return prev;
+        const updated: LearnerProgress = {
+          ...prev,
+          lessonScores: { ...(prev.lessonScores ?? {}), [key]: percent },
+        };
+        saveProgress(updated);
+        return updated;
+      });
+      if (percent >= LESSON_PASS) {
+        const names: Record<LessonPart, string> = {
+          vocab: "Từ vựng",
+          grammar: "Mẫu câu",
+          sound: "Phát âm",
+          test: "Kiểm tra",
+        };
+        awardXp(
+          LESSON_XP[part],
+          `Bài học Unit ${unit.unitNo} · ${names[part]}`,
+          part === "test" ? "gamesWon" : undefined,
+          activityKey("ls", key)
+        );
+      }
+    },
+    [awardXp]
+  );
+
   const handleBossResult = useCallback(
     (deckId: string, won: boolean) => {
       if (!won) {
@@ -698,6 +734,7 @@ export default function HomePage(): React.JSX.Element {
     badge?: number;
   }> = [
     { id: "dictionary", label: "Tra Từ AI", icon: Search },
+    { id: "lessons", label: "Bài Học", icon: GraduationCap },
     { id: "islands", label: "Đảo Từ Vựng", icon: Compass },
     { id: "flashcards", label: "3D Flashcard", icon: Layers },
     { id: "games", label: "Mini-Game", icon: Gamepad2 },
@@ -708,7 +745,7 @@ export default function HomePage(): React.JSX.Element {
       icon: Bookmark,
       badge: savedWords.length > 0 ? savedWords.length : undefined,
     },
-    { id: "family", label: "Thi Đua", icon: Trophy },
+    { id: "family", label: "Thi Đấu", icon: Trophy },
   ];
 
   const equippedOutfit = isOutfitUnlocked(progress.outfit, levelInfo.level)
@@ -939,6 +976,16 @@ export default function HomePage(): React.JSX.Element {
           />
         ) : null}
 
+        {activeTab === "lessons" ? (
+          <LessonsPanel
+            key={session?.member.id ?? "guest"}
+            learnerGrade={session?.member.grade}
+            soundEnabled={progress.soundEnabled}
+            lessonScores={progress.lessonScores ?? {}}
+            onLessonComplete={handleLessonComplete}
+          />
+        ) : null}
+
         {activeTab === "islands" ? (
           <IslandMapSection
             key={session?.member.id ?? "guest"}
@@ -1037,6 +1084,17 @@ export default function HomePage(): React.JSX.Element {
               setProgress(restored.progress);
               setSavedWords(restored.savedWords);
             }}
+          />
+        ) : null}
+        {activeTab === "family" && session ? (
+          <ArenaPanel
+            key={session.member.id + session.code}
+            session={session}
+            soundEnabled={progress.soundEnabled}
+            xpHistory={progress.xpHistory}
+            onEarnXp={(amt, reason, key) =>
+              awardXp(amt, reason, key.startsWith("duelwin:") ? undefined : "gamesWon", key)
+            }
           />
         ) : null}
         {activeTab === "family" ? (
