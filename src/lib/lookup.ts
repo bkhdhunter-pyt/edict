@@ -68,7 +68,10 @@ async function lookupWordInner(
         delete enriched.isLite;
         if (primary) enriched.forPrimary = true;
         else delete enriched.forPrimary;
-        await setCachedWord(enriched, primary);
+        // Lưu theo chữ đã gõ; chỉ ghi thêm theo từ AI trả về khi đúng y nguyên,
+        // để lời giải của "annulus" không đè lên từ "ring" và ngược lại
+        await setCachedWord(enriched, primary, query);
+        if ((enriched.matchType ?? "exact") === "exact") await setCachedWord(enriched, primary);
         return { entry: enriched };
       }
       return {

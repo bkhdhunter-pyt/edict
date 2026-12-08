@@ -172,6 +172,14 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
         }
         onSelectWordEntry(result.entry, true);
         setQuery("");
+        if (
+          result.entry.matchType === "corrected" &&
+          result.entry.word.toLowerCase() !== target.trim().toLowerCase()
+        ) {
+          setErrorMessage(
+            `Cáo Sao không thấy từ "${target.trim()}" nên đoán em muốn tra "${result.entry.word}". Nếu không phải, em kiểm tra lại chính tả nhé!`
+          );
+        }
         if (result.offlineLite) {
           setErrorMessage(
             result.entry.isLite
@@ -398,6 +406,11 @@ export const DictionaryPanel: React.FC<DictionaryPanelProps> = ({
               <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-bold italic text-sky-900 dark:bg-sky-900/60 dark:text-sky-200">
                 {activeWord.partOfSpeech}
               </span>
+              {activeWord.usageNote ? (
+                <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-900 dark:bg-violet-900/60 dark:text-violet-200">
+                  {activeWord.usageNote}
+                </span>
+              ) : null}
             </div>
 
             <p className="mt-2 text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">

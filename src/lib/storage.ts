@@ -291,8 +291,13 @@ export async function getCachedWord(query: string, primary?: boolean): Promise<W
   }
 }
 
-export async function setCachedWord(entry: WordEntry, primary?: boolean): Promise<void> {
-  const key = cacheKey(entry.word, primary);
+export async function setCachedWord(
+  entry: WordEntry,
+  primary?: boolean,
+  /** Lưu theo đúng chữ đã gõ (mặc định: theo từ AI trả về) */
+  lookupKey?: string
+): Promise<void> {
+  const key = cacheKey(lookupKey ?? entry.word, primary);
   if (!key) return;
   try {
     const db = await openWordCacheDb();

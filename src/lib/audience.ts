@@ -39,7 +39,7 @@ LƯU Ý QUAN TRỌNG — người học là ${learnerLabel(grade)}, mới học 
 - examples: đúng 2 câu tiếng Anh thật ngắn (khoảng 3–8 từ), chỉ dùng từ vựng đơn giản lớp ${grade}, thì hiện tại đơn hoặc "can"/"like"; chủ đề gia đình, trường lớp, con vật, đồ chơi, đồ ăn, màu sắc. Câu tiếng Việt dịch tự nhiên như trẻ em nói.
 - synonyms, antonyms, wordFamily: mỗi mục tối đa 2 từ thật dễ; nếu không có từ dễ thì để mảng rỗng.
 - mnemonicVi: 1 câu mẹo nhớ vui, gợi hình ảnh hoặc âm thanh mà bé dễ tưởng tượng.
-- cefr: chọn "A1" (hoặc "A2" nếu từ thật sự khó hơn).`;
+- cefr: từ quen thuộc thì chọn "A1"/"A2"; từ khó hay chuyên ngành thì vẫn ghi đúng cấp độ thật và giữ nguyên từ đó, giải thích thật dễ hiểu.`;
 }
 
 /** Lời dặn thêm cho Gia Sư AI (chấm câu, hỏi ngữ pháp) khi người học là bé tiểu học */

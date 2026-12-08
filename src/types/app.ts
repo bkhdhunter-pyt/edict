@@ -28,7 +28,8 @@ export interface WordEntry {
   partOfSpeech: string;
   meaningVi: string;
   explanationVi: string;
-  cefr: CefrLevel;
+  /** Từ tra bằng AI có thể khó hơn B1 (từ chuyên ngành, học thuật) */
+  cefr: CefrLevel | "B2" | "C1" | "C2";
   examples: WordExample[];
   synonyms: string[];
   antonyms: string[];
@@ -41,6 +42,10 @@ export interface WordEntry {
   emoji?: string;
   /** Lời giải do AI viết riêng cho bé tiểu học (lớp 3–5) */
   forPrimary?: boolean;
+  /** AI hiểu từ được gõ thế nào: đúng y nguyên, sửa chính tả, dịch từ tiếng Việt */
+  matchType?: "exact" | "corrected" | "translated";
+  /** Ghi chú cách dùng: tiếng lóng, từ chuyên ngành, từ mới trên mạng... */
+  usageNote?: string;
 }
 
 export interface IslandTopic {
