@@ -12,6 +12,8 @@ export interface AlbumDef {
   nameEn: string;
   /** Danh hiệu khi hoàn thành album */
   titleVi: string;
+  /** Chỉ nhận được bằng việc tốt */
+  deedOnly?: boolean;
 }
 
 export interface CardDef {
@@ -35,7 +37,21 @@ export const ALBUMS: AlbumDef[] = [
   { id: "vnhistory", emoji: "🏯", nameVi: "Lịch sử Việt Nam", nameEn: "Vietnamese History", titleVi: "Sử Gia Nhỏ Tuổi" },
   { id: "wonders", emoji: "🌏", nameVi: "Kỳ quan & đất nước", nameEn: "Wonders of the World", titleVi: "Nhà Du Hành Năm Châu" },
   { id: "space", emoji: "🚀", nameVi: "Vũ trụ bao la", nameEn: "Outer Space", titleVi: "Phi Hành Gia Tương Lai" },
+  {
+    id: "heart",
+    emoji: "💛",
+    nameVi: "Trái tim vàng",
+    nameEn: "Heart of Gold",
+    titleVi: "Trái Tim Vàng",
+    deedOnly: true,
+  },
 ];
+
+/** Album Trái tim vàng: không có trong rương, không đổi bằng bụi sao — chỉ ghép từ việc tốt */
+export const HEART_ALBUM = "heart";
+export function isDeedOnly(card: CardDef): boolean {
+  return card.album === HEART_ALBUM;
+}
 
 export const RARITY_INFO: Record<
   CardRarity,
@@ -399,6 +415,56 @@ const ROWS: Record<string, Row[]> = {
       "Voyager 1 was launched in 1977. It is the farthest human-made object from Earth, travelling between the stars.",
       "Tàu Voyager 1 được phóng năm 1977. Đây là vật thể do con người tạo ra ở xa Trái Đất nhất, đang bay giữa các vì sao.",
       "What is special about Voyager 1?", ["it is the farthest human-made object", "it is the biggest rocket", "it landed on the Sun"], "it is the farthest human-made object"],
+  ],
+  heart: [
+    ["kindness", "legendary", "🤗", "Kindness", "Lòng tốt",
+      "Kindness means helping others without waiting for a reward. A small kind act can make someone's whole day better.",
+      "Lòng tốt là giúp đỡ người khác mà không chờ được đền đáp. Một việc tốt nhỏ có thể làm cả ngày của ai đó vui hơn.",
+      "What is kindness?", ["helping others without waiting for a reward", "winning every game", "keeping all toys for yourself"], "helping others without waiting for a reward"],
+    ["honesty", "legendary", "🪞", "Honesty", "Trung thực",
+      "Honest people tell the truth, even when it is hard. When you make a mistake, saying 'It was me' is very brave.",
+      "Người trung thực luôn nói thật, kể cả khi điều đó khó. Khi mắc lỗi, dám nói \"Là con làm\" là rất dũng cảm.",
+      "What does an honest person do after a mistake?", ["hides it", "tells the truth", "blames a friend"], "tells the truth"],
+    ["gratitude", "legendary", "🙏", "Gratitude", "Lòng biết ơn",
+      "Gratitude means noticing the good things in your life and saying thank you. 'Uống nước nhớ nguồn' is a Vietnamese saying about gratitude.",
+      "Biết ơn là nhận ra những điều tốt đẹp mình có và nói lời cảm ơn. \"Uống nước nhớ nguồn\" là câu tục ngữ Việt Nam về lòng biết ơn.",
+      "Which Vietnamese saying is about gratitude?", ["Uống nước nhớ nguồn", "Nước chảy đá mòn", "Ăn cỗ đi trước"], "Uống nước nhớ nguồn"],
+    ["respect", "legendary", "🙇", "Respect", "Lễ phép & tôn trọng",
+      "We show respect when we greet older people, listen when others speak and treat everyone fairly.",
+      "Chúng ta thể hiện sự tôn trọng khi chào hỏi người lớn, lắng nghe khi người khác nói và đối xử công bằng với mọi người.",
+      "How can you show respect?", ["interrupt people", "listen when others speak", "laugh at others"], "listen when others speak"],
+    ["responsibility", "legendary", "🎒", "Responsibility", "Trách nhiệm",
+      "Being responsible means doing your jobs without being reminded — like packing your school bag and keeping your promises.",
+      "Có trách nhiệm là tự giác làm việc của mình mà không cần nhắc — như tự soạn cặp sách và giữ lời hứa.",
+      "What does a responsible child do?", ["packs the school bag without being asked", "waits for others to do everything", "forgets promises"], "packs the school bag without being asked"],
+    ["courage", "legendary", "🦁", "Courage", "Dũng cảm",
+      "Courage is not 'no fear'. It is doing the right thing even when you feel afraid — like standing up for a friend.",
+      "Dũng cảm không phải là không sợ gì. Dũng cảm là vẫn làm điều đúng dù đang sợ — như lên tiếng bảo vệ một người bạn.",
+      "What is courage?", ["never feeling afraid", "doing the right thing even when afraid", "shouting loudly"], "doing the right thing even when afraid"],
+    ["patience", "legendary", "🐌", "Patience", "Kiên nhẫn",
+      "Patient people can wait calmly and keep trying. Learning English is like planting a tree — it grows a little every day.",
+      "Người kiên nhẫn biết bình tĩnh chờ đợi và tiếp tục cố gắng. Học tiếng Anh giống như trồng cây — mỗi ngày lớn thêm một chút.",
+      "Learning English is like…", ["planting a tree", "eating a cake", "a fast car"], "planting a tree"],
+    ["sharing", "legendary", "🍰", "Sharing", "Biết chia sẻ",
+      "When we share, joy gets bigger. 'Lá lành đùm lá rách' means people who have more help people who have less.",
+      "Khi chia sẻ, niềm vui lớn hơn. \"Lá lành đùm lá rách\" nghĩa là người có nhiều giúp đỡ người có ít.",
+      "What does 'Lá lành đùm lá rách' teach us?", ["to help people who have less", "to collect leaves", "to stay at home"], "to help people who have less"],
+    ["forgiveness", "legendary", "🕊️", "Forgiveness", "Bao dung",
+      "Forgiving someone means letting go of anger after they say sorry. It helps friends become friends again.",
+      "Tha thứ là bỏ qua cơn giận khi người khác đã xin lỗi. Nhờ vậy, bạn bè lại làm lành với nhau.",
+      "What helps friends become friends again?", ["forgiveness", "anger", "silence forever"], "forgiveness"],
+    ["perseverance", "legendary", "⛰️", "Perseverance", "Bền bỉ",
+      "Perseverance means not giving up. 'Có công mài sắt, có ngày nên kim' — keep working and you will succeed.",
+      "Bền bỉ là không bỏ cuộc. \"Có công mài sắt, có ngày nên kim\" — cứ chăm chỉ rồi sẽ thành công.",
+      "What does perseverance mean?", ["giving up quickly", "not giving up", "sleeping a lot"], "not giving up"],
+    ["nature", "legendary", "🌱", "Caring for nature", "Yêu thiên nhiên",
+      "We care for nature when we save water, throw rubbish in the bin and plant trees. The Earth is our only home.",
+      "Chúng ta yêu thiên nhiên khi tiết kiệm nước, bỏ rác đúng chỗ và trồng cây. Trái Đất là ngôi nhà duy nhất của chúng ta.",
+      "How can we care for nature?", ["leave the tap running", "throw rubbish in the bin", "pick all the flowers"], "throw rubbish in the bin"],
+    ["family", "legendary", "🏡", "Family love", "Yêu thương gia đình",
+      "Family love is shown in small things: a hug, helping with chores, or asking 'How was your day?'",
+      "Yêu thương gia đình thể hiện qua điều nhỏ bé: một cái ôm, phụ giúp việc nhà, hay hỏi \"Hôm nay bố mẹ thế nào?\"",
+      "Which is a way to show family love?", ["helping with chores", "playing games all night", "never talking"], "helping with chores"],
   ],
 };
 

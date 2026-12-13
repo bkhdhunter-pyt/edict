@@ -38,6 +38,9 @@ import {
   addCardToWallet,
   newlyCompletedAlbums,
   rollCard,
+  pickHeartCard,
+  MAX_DEED_RECORDS,
+  type DeedRecord,
   cleanLimits,
   defaultLimits,
   emptyFamilyRewards,
@@ -49,7 +52,13 @@ import {
   type ShopItem,
   type Wallet,
 } from "@/lib/rewards";
-import { ALBUM_COMPLETE_COINS, QUIZ_DUST, RARITY_INFO, findCard } from "@/data/cards";
+import {
+  DEED_COINS,
+  HEART_PIECES_PER_CARD,
+  MAX_DEEDS_PER_DAY,
+  findDeed,
+} from "@/data/kindness";
+import { ALBUM_COMPLETE_COINS, QUIZ_DUST, RARITY_INFO, findCard, isDeedOnly } from "@/data/cards";
 import { calculateLevelInfo } from "@/features/progression/xpEngine";
 import { applyInactivityDecay } from "@/features/progression/xpRules";
 import { buildChildReport } from "@/lib/familyReport";
@@ -193,6 +202,8 @@ async function loadRewards(kv: NonNullable<ReturnType<typeof getKv>>, code: stri
     redemptions: Array.isArray(r.redemptions) ? r.redemptions : [],
     limits: r.limits ?? {},
     goals: r.goals ?? {},
+    deeds: Array.isArray(r.deeds) ? r.deeds : [],
+    treeLeaves: r.treeLeaves ?? 0,
   };
 }
 
@@ -203,6 +214,19 @@ async function loadWallet(kv: NonNullable<ReturnType<typeof getKv>>, code: strin
 
 function walletBalance(wallet: Wallet, rewards: FamilyRewards, memberId: string): number {
   return Math.max(0, wallet.earned - spentCoins(rewards.redemptions, memberId));
+}
+
+/** Cây Yêu Thương + việc tốt gần đây của cả nhà */
+function treeInfo(rewards: FamilyRewards, family: { members: Array<{ id: string; name: string; avatar: string }> }) {
+  const names = new Map(family.members.map((m) => [m.id, { name: m.name, avatar: m.avatar }]));
+  return {
+    treeLeaves: rewards.treeLeaves ?? 0,
+    recentLeaves: (rewards.deeds ?? [])
+      .filter((d) => d.status === "approved")
+      .slice(-12)
+      .reverse()
+      .map((d) => ({ deedId: d.deedId, date: d.date, ...(names.get(d.memberId) ?? { name: "?", avatar: "🙂" }) })),
+  };
 }
 
 /** Tiến độ Rương Tuần + Mốc chăm chỉ để hiện cho bé */
@@ -701,6 +725,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (action === "craftCard") {
       const card = findCard(String(body.cardId ?? ""));
       if (!card) return bad("Không tìm thấy thẻ.", 404);
+      if (isDeedOnly(card)) return bad("Thẻ Trái tim vàng chỉ ghép được từ việc tốt thôi!");
       const cost = RARITY_INFO[card.rarity].craftCost;
       const wallet = await loadWallet(kv, session.code, session.memberId);
       if (wallet.cards?.[card.id]) return bad("Em đã có thẻ này rồi.");
@@ -709,6 +734,62 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       wallet.cards = { ...(wallet.cards ?? {}), [card.id]: 1 };
       await kv.set(walletKey(session.code, session.memberId), wallet);
       return NextResponse.json({ ok: true, ...rhythmInfo(wallet, todayVn()) });
+    }
+
+    /* ---------- Việc tốt & Cây Yêu Thương ---------- */
+    if (action === "heartState") {
+      const family = await loadFamily(kv, session.code);
+      if (!family) return bad("Không tìm thấy gia đình.", 404);
+      const [wallet, rewards] = await Promise.all([
+        loadWallet(kv, session.code, session.memberId),
+        loadRewards(kv, session.code),
+      ]);
+      const today = todayVn();
+      const mine = (rewards.deeds ?? []).filter((d) => d.memberId === session.memberId);
+      return NextResponse.json({
+        today,
+        myDeeds: mine.slice(-20).reverse(),
+        todayCount: mine.filter((d) => d.date === today && d.status !== "cancelled" && d.status !== "rejected").length,
+        heartPieces: wallet.heartPieces ?? 0,
+        hasParentPin: Boolean(rewards.parentPinHash),
+        ...treeInfo(rewards, family),
+      });
+    }
+
+    if (action === "deedDone") {
+      const deed = findDeed(String(body.deedId ?? ""));
+      if (!deed) return bad("Không tìm thấy việc tốt này.", 404);
+      const rewards = await loadRewards(kv, session.code);
+      const today = todayVn();
+      const deeds = rewards.deeds ?? [];
+      const mineToday = deeds.filter(
+        (d) => d.memberId === session.memberId && d.date === today && (d.status === "pending" || d.status === "approved")
+      );
+      if (mineToday.length >= MAX_DEEDS_PER_DAY) {
+        return bad(`Hôm nay em đã báo ${MAX_DEEDS_PER_DAY} việc tốt rồi. Mai làm tiếp nhé!`);
+      }
+      if (mineToday.some((d) => d.deedId === deed.id)) return bad("Em đã báo việc này hôm nay rồi.");
+      const record: DeedRecord = {
+        id: randomUUID(),
+        memberId: session.memberId,
+        deedId: deed.id,
+        date: today,
+        status: "pending",
+        createdAt: Date.now(),
+      };
+      rewards.deeds = [...deeds, record].slice(-MAX_DEED_RECORDS);
+      await kv.set(rewardsKey(session.code), rewards);
+      return NextResponse.json({ deed: record });
+    }
+
+    if (action === "deedCancel") {
+      const rewards = await loadRewards(kv, session.code);
+      const d = (rewards.deeds ?? []).find((x) => x.id === body.id && x.memberId === session.memberId);
+      if (!d || d.status !== "pending") return bad("Việc này đã được bố mẹ xem rồi.");
+      d.status = "cancelled";
+      d.resolvedAt = Date.now();
+      await kv.set(rewardsKey(session.code), rewards);
+      return NextResponse.json({ ok: true });
     }
 
     if (action === "redeem") {
@@ -811,6 +892,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({
           items: rewards.items,
           redemptions: rewards.redemptions.slice(-100),
+          deeds: (rewards.deeds ?? []).slice(-60),
+          treeLeaves: rewards.treeLeaves ?? 0,
           children,
         });
       }
@@ -830,6 +913,47 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         r.resolvedAt = Date.now();
         await kv.set(rewardsKey(session.code), rewards);
         return NextResponse.json({ ok: true });
+      }
+
+      if (action === "parentResolveDeed") {
+        const d = (rewards.deeds ?? []).find((x) => x.id === body.id);
+        if (!d || d.status !== "pending") return bad("Việc tốt này đã được xử lý.");
+        d.resolvedAt = Date.now();
+        if (!body.approve) {
+          d.status = "rejected";
+          await kv.set(rewardsKey(session.code), rewards);
+          return NextResponse.json({ ok: true });
+        }
+        d.status = "approved";
+        rewards.treeLeaves = (rewards.treeLeaves ?? 0) + 1;
+        const wallet = await loadWallet(kv, session.code, d.memberId);
+        const deed = findDeed(d.deedId);
+        wallet.entries.push({
+          date: todayVn(),
+          coins: DEED_COINS,
+          kind: "deed",
+          note: deed ? `Việc tốt: ${deed.vi}`.slice(0, 60) : "Việc tốt",
+          at: Date.now(),
+        });
+        wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
+        wallet.earned += DEED_COINS;
+        wallet.heartPieces = (wallet.heartPieces ?? 0) + 1;
+        let card: string | null = null;
+        if (wallet.heartPieces >= HEART_PIECES_PER_CARD) {
+          const picked = pickHeartCard(`${session.code}:${d.memberId}:${d.id}`, wallet.cards ?? {});
+          wallet.heartPieces -= HEART_PIECES_PER_CARD;
+          if (picked) {
+            addCardToWallet(wallet, picked);
+            d.cardId = picked.id;
+            card = picked.id;
+          } else {
+            // Đã đủ cả bộ: đổi thành bụi sao
+            wallet.stardust = (wallet.stardust ?? 0) + 10;
+          }
+        }
+        await kv.set(walletKey(session.code, d.memberId), wallet);
+        await kv.set(rewardsKey(session.code), rewards);
+        return NextResponse.json({ ok: true, card, treeLeaves: rewards.treeLeaves });
       }
 
       if (action === "parentSaveLimits") {

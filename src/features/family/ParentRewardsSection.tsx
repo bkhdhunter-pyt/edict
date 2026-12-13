@@ -2,6 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, Plus, Trash2, X } from "lucide-react";
+import { findDeed } from "@/data/kindness";
+import { findCard } from "@/data/cards";
+import type { DeedRecord } from "@/lib/rewards";
 import { familyApi, type FamilyMemberPublic, type FamilySession } from "@/lib/familyClient";
 import {
   DEFAULT_SHOP_ITEMS,
@@ -22,6 +25,8 @@ interface ChildWallet extends FamilyMemberPublic {
 interface ParentState {
   items: ShopItem[];
   redemptions: Redemption[];
+  deeds?: DeedRecord[];
+  treeLeaves?: number;
   children: ChildWallet[];
 }
 
@@ -174,6 +179,7 @@ export const ParentRewardsSection: React.FC<{ session: FamilySession }> = ({ ses
   const names = new Map(state.children.map((c) => [c.id, `${c.avatar} ${c.name}`]));
   const pending = state.redemptions.filter((r) => r.status === "pending");
   const history = state.redemptions.filter((r) => r.status !== "pending").slice(-15).reverse();
+  const pendingDeeds = (state.deeds ?? []).filter((d) => d.status === "pending");
 
   return (
     <Section>
@@ -238,6 +244,62 @@ export const ParentRewardsSection: React.FC<{ session: FamilySession }> = ({ ses
           </ul>
         </details>
       ) : null}
+
+      {/* Việc tốt chờ xác nhận */}
+      <h4 className="mt-6 text-sm font-extrabold uppercase tracking-wider text-slate-500">
+        💛 Việc tốt chờ xác nhận ({pendingDeeds.length}) · Cây Yêu Thương: {state.treeLeaves ?? 0} lá
+      </h4>
+      <p className="mt-1 text-xs text-slate-500">
+        Xác nhận khi con thật sự đã làm: con được +1 🪙 và 1 mảnh Trái tim vàng (3 mảnh = 1 thẻ). Đừng quên khen con một câu nhé!
+      </p>
+      {pendingDeeds.length === 0 ? (
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Không có việc tốt nào đang chờ.</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {pendingDeeds.map((d) => {
+            const deed = findDeed(d.deedId);
+            return (
+              <li key={d.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-pink-50 p-3 text-sm dark:bg-pink-950/20">
+                <span className="text-xl">{deed?.emoji ?? "💛"}</span>
+                <span className="flex-1 text-slate-800 dark:text-slate-100">
+                  <strong>{names.get(d.memberId) ?? "?"}</strong>: {deed?.vi ?? d.deedId} ·{" "}
+                  <span className="text-xs text-slate-500">{when(d.createdAt)}</span>
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    const res = await call<{ card: string | null }>("parentResolveDeed", { id: d.id, approve: true });
+                    if (res) {
+                      await load();
+                      const card = res.card ? findCard(res.card) : undefined;
+                      setMsg({
+                        text: card
+                          ? `Đã xác nhận! Con ghép được thẻ Trái tim vàng "${card.nameVi}" ${card.emoji}`
+                          : "Đã xác nhận việc tốt — thêm một chiếc lá cho Cây Yêu Thương 🍃",
+                        ok: true,
+                      });
+                    }
+                  }}
+                  className="clay-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs"
+                >
+                  <Check className="h-3.5 w-3.5" /> Con đã làm thật
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (await call("parentResolveDeed", { id: d.id, approve: false })) await load();
+                  }}
+                  className="clay-btn-ghost inline-flex items-center gap-1 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200"
+                >
+                  <X className="h-3.5 w-3.5" /> Chưa đúng
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {/* Từng bé: ví + giờ học */}
       <h4 className="mt-6 text-sm font-extrabold uppercase tracking-wider text-slate-500">Ví tiền vàng & giờ học của từng con</h4>

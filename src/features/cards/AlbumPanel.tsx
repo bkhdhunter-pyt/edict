@@ -11,6 +11,7 @@ import {
   RARITY_INFO,
   cardsInAlbum,
   CARDS,
+  isDeedOnly,
   type CardDef,
 } from "@/data/cards";
 import { playMilestoneFanfare, playUiTone } from "@/lib/sound";
@@ -278,7 +279,11 @@ const CardDialog: React.FC<{
             Thẻ bí ẩn: {card.nameVi} ({RARITY_INFO[card.rarity].nameVi})
           </p>
         ) : null}
-        {owned ? null : (
+        {owned ? null : isDeedOnly(card) ? (
+          <p className="max-w-64 text-center text-xs font-bold text-white/90">
+            💛 Thẻ Trái tim vàng chỉ ghép được từ 3 việc tốt được bố mẹ xác nhận (tab Khám Phá → Việc tốt).
+          </p>
+        ) : (
           <button
             type="button"
             disabled={busy || collection.stardust < cost}

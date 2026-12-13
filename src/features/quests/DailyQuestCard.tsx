@@ -1,4 +1,5 @@
 "use client";
+import { EXPLORE_XP, THEME_INFO, todayPlan } from "@/data/explore";
 
 import React from "react";
 import { CheckCircle2, Gift, Snowflake, Sparkles, Volume2 } from "lucide-react";
@@ -23,7 +24,7 @@ interface DailyQuestCardProps {
   /** Tiến độ Rương Tuần (chỉ khi có hồ sơ gia đình) */
   weekly?: { days: number; claimed: boolean } | null;
   onClaimWeekly?: () => void;
-  onGoTo: (tab: "dictionary" | "flashcards" | "games") => void;
+  onGoTo: (tab: "dictionary" | "flashcards" | "games" | "explore") => void;
   learnerGrade?: number;
 }
 
@@ -203,6 +204,20 @@ export const DailyQuestCard: React.FC<DailyQuestCardProps> = ({
           {quest.wordOfDayDone
             ? "Xem lại từ của ngày"
             : `Học từ này (+${WORD_OF_DAY_XP} XP)`}
+        </button>
+        <button
+          type="button"
+          onClick={() => onGoTo("explore")}
+          className="mt-2 rounded-2xl bg-white/70 px-3 py-2 text-left text-xs font-bold text-slate-700 hover:bg-white dark:bg-slate-800/60 dark:text-slate-200"
+        >
+          {(() => {
+            const plan = todayPlan(getTodayIso(), learnerGrade);
+            if (plan.kind === "theme") {
+              return `${THEME_INFO[plan.card.theme].emoji} Khám phá hôm nay: ${plan.card.titleVi} (+${EXPLORE_XP} XP) →`;
+            }
+            if (plan.kind === "review") return "🧩 Chủ nhật: Ôn tập tuần cùng cả nhà →";
+            return "💛 Thứ 7: Thử thách việc tốt →";
+          })()}
         </button>
       </div>
     </section>

@@ -20,7 +20,11 @@ import {
   Coins,
   LogOut,
   GraduationCap,
+  HeartHandshake,
 } from "lucide-react";
+import { ExplorePanel } from "@/features/explore/ExplorePanel";
+import { GRATITUDE_XP } from "@/features/explore/GratitudeJournal";
+import type { GratitudeEntry } from "@/types/app";
 import type {
   EncouragementQuote,
   LearnerProgress,
@@ -183,6 +187,7 @@ type NavTab =
   | "tutor"
   | "notebook"
   | "treasure"
+  | "explore"
   | "family";
 
 export default function HomePage(): React.JSX.Element {
@@ -767,6 +772,39 @@ export default function HomePage(): React.JSX.Element {
       .catch(() => undefined);
   }, [session, applyRhythm]);
 
+  const handleExploreComplete = useCallback(
+    (xp: number, reason: string) => {
+      const today = getTodayIso();
+      if ((progressRef.current.exploreDone ?? []).includes(today)) return;
+      setProgress((prev) => {
+        const updated: LearnerProgress = {
+          ...prev,
+          exploreDone: [...(prev.exploreDone ?? []).filter((d) => d !== today), today].slice(-60),
+        };
+        saveProgress(updated);
+        return updated;
+      });
+      awardXp(xp, reason, undefined, `explore:${today}`);
+    },
+    [awardXp]
+  );
+
+  const handleSaveGratitude = useCallback(
+    (entry: GratitudeEntry) => {
+      const first = !(progressRef.current.gratitude ?? []).some((e) => e.date === entry.date);
+      setProgress((prev) => {
+        const updated: LearnerProgress = {
+          ...prev,
+          gratitude: [...(prev.gratitude ?? []).filter((e) => e.date !== entry.date), entry].slice(-60),
+        };
+        saveProgress(updated);
+        return updated;
+      });
+      if (first) awardXp(GRATITUDE_XP, "Nhật ký biết ơn", undefined, `gratitude:${entry.date}`);
+    },
+    [awardXp]
+  );
+
   const handleStudyMinutes = useCallback((date: string, minutes: number) => {
     setProgress((prev) => {
       if ((prev.studyMinutes?.[date] ?? 0) >= minutes) return prev;
@@ -914,6 +952,7 @@ export default function HomePage(): React.JSX.Element {
       icon: Bookmark,
       badge: savedWords.length > 0 ? savedWords.length : undefined,
     },
+    { id: "explore", label: "Khám Phá", icon: HeartHandshake },
     {
       id: "treasure",
       label: "Kho Báu",
@@ -1070,7 +1109,7 @@ export default function HomePage(): React.JSX.Element {
         {/* Thanh Tab Chức Năng */}
         <nav
           aria-label="Điều hướng tính năng chính"
-          className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-9"
+          className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5"
         >
           {navItems.map((tab) => {
             const Icon = tab.icon;
@@ -1272,6 +1311,21 @@ export default function HomePage(): React.JSX.Element {
               setProgress(restored.progress);
               setSavedWords(restored.savedWords);
             }}
+          />
+        ) : null}
+        {activeTab === "explore" ? (
+          <ExplorePanel
+            key={session?.member.id ?? "guest"}
+            today={getTodayIso()}
+            session={session}
+            grade={session?.member.grade}
+            soundEnabled={progress.soundEnabled}
+            customApiKey={customApiKey}
+            exploreDone={progress.exploreDone ?? []}
+            gratitude={progress.gratitude ?? []}
+            onExploreComplete={handleExploreComplete}
+            onSaveGratitude={handleSaveGratitude}
+            onRequireLogin={() => void handleSwitchLearner()}
           />
         ) : null}
         {activeTab === "treasure" ? (

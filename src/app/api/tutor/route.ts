@@ -52,6 +52,17 @@ const GRAMMAR_QA_SCHEMA = {
   required: ["answerVi", "formula", "examples", "quickTipVi"],
 };
 
+const GRATITUDE_SCHEMA = {
+  type: "object",
+  properties: {
+    correctedText: { type: "string" },
+    hasMistakes: { type: "boolean" },
+    praiseVi: { type: "string" },
+    tipVi: { type: "string" },
+  },
+  required: ["correctedText", "hasMistakes", "praiseVi", "tipVi"],
+};
+
 const TUTOR_SYSTEM_INSTRUCTION = `Bạn là Thuyền Trưởng Cáo Sao — gia sư tiếng Anh tận tâm, ấm áp, luôn khích lệ học sinh Việt Nam (mặc định học sinh cấp 2, lớp 6–9, trừ khi có lưu ý khác bên dưới).
 Nguyên tắc phản hồi:
 - Giải thích ngắn gọn, rõ ràng, dễ hiểu, không dùng thuật ngữ hàn lâm phức tạp.
@@ -64,6 +75,12 @@ type TutorRequestBody =
       mode: "sentence_check";
       targetWord: string;
       sentence: string;
+      apiKey?: string;
+      grade?: number;
+    }
+  | {
+      mode: "gratitude";
+      text: string;
       apiKey?: string;
       grade?: number;
     }
@@ -129,6 +146,35 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       );
 
       const result = parseJsonSafe<SentenceCheckResult>(rawOutput);
+      return NextResponse.json({ result });
+    }
+
+    if (body.mode === "gratitude") {
+      const text = body.text?.trim() ?? "";
+      if (!text || text.length > 400) {
+        return NextResponse.json(
+          { error: "Em viết 1–3 câu tiếng Anh (tối đa 400 ký tự) nhé." },
+          { status: 400 }
+        );
+      }
+      const rawOutput = await runTutorInteraction(
+        apiKey,
+        `Đây là nhật ký biết ơn của ${who}, viết bằng tiếng Anh: "${text}".
+Đây KHÔNG phải bài kiểm tra: không chấm điểm, không chê.
+- correctedText: viết lại đoạn văn đúng ngữ pháp và chính tả, giữ nguyên ý và giọng của bé, chỉ sửa tối thiểu. Nếu đã đúng thì chép lại y nguyên.
+- hasMistakes: có lỗi cần sửa hay không.
+- praiseVi: 1 câu tiếng Việt ấm áp, khen cụ thể điều bé biết ơn (ví dụ khen tấm lòng với người thân).
+- tipVi: nếu có lỗi, giải thích ngắn gọn 1 lỗi quan trọng nhất bằng tiếng Việt; nếu không có lỗi, gợi ý 1 từ hay để lần sau dùng.
+Nếu nội dung không phải tiếng Anh hoặc không phù hợp, vẫn trả lời nhẹ nhàng, gợi ý bé viết "Today I am thankful for ...".`,
+        GRATITUDE_SCHEMA,
+        grade
+      );
+      const result = parseJsonSafe<{
+        correctedText: string;
+        hasMistakes: boolean;
+        praiseVi: string;
+        tipVi: string;
+      }>(rawOutput);
       return NextResponse.json({ result });
     }
 

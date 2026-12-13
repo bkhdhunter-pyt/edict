@@ -1,4 +1,4 @@
-import { ALBUMS, CARDS, RARITY_INFO, cardsInAlbum, type CardDef, type CardRarity } from "@/data/cards";
+import { ALBUMS, CARDS, RARITY_INFO, cardsInAlbum, isDeedOnly, type CardDef, type CardRarity } from "@/data/cards";
 
 /**
  * Tiền vàng, Rương Kho Báu, Cửa hàng đổi quà và giới hạn giờ học.
@@ -59,7 +59,7 @@ export interface CoinEntry {
   /** Ngày nhận (YYYY-MM-DD) */
   date: string;
   coins: number;
-  kind: "chest" | "bonus" | "weekly" | "milestone";
+  kind: "chest" | "bonus" | "weekly" | "milestone" | "deed";
   /** Ghi chú của bố mẹ khi thưởng thêm / điều chỉnh */
   note?: string;
   at: number;
@@ -82,6 +82,8 @@ export interface Wallet {
   stardust?: number;
   /** Album đã hoàn thành (đã nhận thưởng) */
   albumsDone?: string[];
+  /** Mảnh thẻ Trái tim vàng đang có (đủ 3 mảnh ghép thành 1 thẻ) */
+  heartPieces?: number;
   /** Thẻ nhận được ở lần mở rương gần nhất (mở lại trong ngày vẫn thấy) */
   lastCard?: CardDrop & { date: string; source: "daily" | "weekly" };
   /** Lịch sử gần nhất (mới nhất ở cuối) */
@@ -117,7 +119,7 @@ export function rollCard(seed: string, owned: Record<string, number>, minRarity:
     }
     roll -= RARITY_INFO[r].percent;
   }
-  const pool = CARDS.filter((c) => c.rarity === rarity);
+  const pool = CARDS.filter((c) => c.rarity === rarity && !isDeedOnly(c));
   const fresh = pool.filter((c) => !owned[c.id]);
   const list = fresh.length > 0 && seededUnit(`${seed}:fresh`) < 0.6 ? fresh : pool;
   return list[Math.floor(seededUnit(`${seed}:pick`) * list.length) % list.length];
@@ -132,6 +134,13 @@ export function addCardToWallet(wallet: Wallet, card: CardDef): CardDrop {
   const dust = isNew ? 0 : RARITY_INFO[card.rarity].dustValue;
   wallet.stardust = (wallet.stardust ?? 0) + dust;
   return { id: card.id, isNew, dust };
+}
+
+/** Ghép thẻ Trái tim vàng: chọn ngẫu nhiên (cố định theo seed) một thẻ chưa có */
+export function pickHeartCard(seed: string, owned: Record<string, number>): CardDef | null {
+  const fresh = CARDS.filter((c) => isDeedOnly(c) && !owned[c.id]);
+  if (fresh.length === 0) return null;
+  return fresh[Math.floor(seededUnit(seed) * fresh.length) % fresh.length];
 }
 
 /** Album đã đủ thẻ phát sáng mà chưa nhận thưởng */
@@ -228,8 +237,28 @@ export interface StudyLimits {
   bedtimeEnd: string;
 }
 
+export type DeedStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+export interface DeedRecord {
+  id: string;
+  memberId: string;
+  deedId: string;
+  date: string;
+  status: DeedStatus;
+  createdAt: number;
+  resolvedAt?: number;
+  /** Thẻ Trái tim vàng ghép được nhờ việc tốt này */
+  cardId?: string;
+}
+
+export const MAX_DEED_RECORDS = 300;
+
 export interface FamilyRewards {
   parentPinHash?: string;
+  /** Việc tốt của cả nhà (chờ bố mẹ xác nhận / đã xác nhận) */
+  deeds?: DeedRecord[];
+  /** Số lá trên Cây Yêu Thương = tổng việc tốt đã được xác nhận */
+  treeLeaves?: number;
   items: ShopItem[];
   redemptions: Redemption[];
   limits: Record<string, StudyLimits>;
