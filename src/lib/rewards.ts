@@ -1,3 +1,5 @@
+import { ALBUMS, CARDS, RARITY_INFO, cardsInAlbum, type CardDef, type CardRarity } from "@/data/cards";
+
 /**
  * Tiền vàng, Rương Kho Báu, Cửa hàng đổi quà và giới hạn giờ học.
  * Dùng chung cho máy chủ và trình duyệt (không có gì phụ thuộc môi trường).
@@ -72,11 +74,74 @@ export interface Wallet {
   milestones?: number[];
   /** Các tuần (thứ Hai đầu tuần) đã mở Rương Tuần */
   weeklyClaimed?: string[];
+  /** Album thẻ: số lượng mỗi thẻ đang có */
+  cards?: Record<string, number>;
+  /** Thẻ đã trả lời đúng câu đố (phát sáng) */
+  glowing?: string[];
+  /** Bụi sao (đổi từ thẻ trùng) */
+  stardust?: number;
+  /** Album đã hoàn thành (đã nhận thưởng) */
+  albumsDone?: string[];
+  /** Thẻ nhận được ở lần mở rương gần nhất (mở lại trong ngày vẫn thấy) */
+  lastCard?: CardDrop & { date: string; source: "daily" | "weekly" };
   /** Lịch sử gần nhất (mới nhất ở cuối) */
   entries: CoinEntry[];
 }
 
 export const MAX_WALLET_ENTRIES = 200;
+
+/* ---------- Thẻ sưu tầm ---------- */
+
+export interface CardDrop {
+  id: string;
+  isNew: boolean;
+  /** Bụi sao nhận được nếu là thẻ trùng */
+  dust: number;
+}
+
+const RARITY_ORDER: CardRarity[] = ["common", "rare", "epic", "legendary"];
+
+/**
+ * Rút một thẻ: chọn độ hiếm theo tỉ lệ, rồi ưu tiên thẻ em chưa có (60%)
+ * để album nhanh đầy, không bị trùng mãi.
+ */
+export function rollCard(seed: string, owned: Record<string, number>, minRarity: CardRarity = "common"): CardDef {
+  const allowed = RARITY_ORDER.slice(RARITY_ORDER.indexOf(minRarity));
+  const total = allowed.reduce((s, r) => s + RARITY_INFO[r].percent, 0);
+  let roll = seededUnit(`${seed}:rarity`) * total;
+  let rarity = allowed[allowed.length - 1];
+  for (const r of allowed) {
+    if (roll < RARITY_INFO[r].percent) {
+      rarity = r;
+      break;
+    }
+    roll -= RARITY_INFO[r].percent;
+  }
+  const pool = CARDS.filter((c) => c.rarity === rarity);
+  const fresh = pool.filter((c) => !owned[c.id]);
+  const list = fresh.length > 0 && seededUnit(`${seed}:fresh`) < 0.6 ? fresh : pool;
+  return list[Math.floor(seededUnit(`${seed}:pick`) * list.length) % list.length];
+}
+
+/** Cho thẻ vào ví: thẻ mới thì thêm vào album, thẻ trùng thì đổi ra bụi sao */
+export function addCardToWallet(wallet: Wallet, card: CardDef): CardDrop {
+  const cards = { ...(wallet.cards ?? {}) };
+  const isNew = !cards[card.id];
+  cards[card.id] = (cards[card.id] ?? 0) + 1;
+  wallet.cards = cards;
+  const dust = isNew ? 0 : RARITY_INFO[card.rarity].dustValue;
+  wallet.stardust = (wallet.stardust ?? 0) + dust;
+  return { id: card.id, isNew, dust };
+}
+
+/** Album đã đủ thẻ phát sáng mà chưa nhận thưởng */
+export function newlyCompletedAlbums(wallet: Wallet): string[] {
+  const glowing = new Set(wallet.glowing ?? []);
+  const done = new Set(wallet.albumsDone ?? []);
+  return ALBUMS.filter(
+    (a) => !done.has(a.id) && cardsInAlbum(a.id).every((c) => glowing.has(c.id))
+  ).map((a) => a.id);
+}
 
 /* ---------- Rương Tuần & Mốc chăm chỉ ---------- */
 

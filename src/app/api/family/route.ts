@@ -35,6 +35,9 @@ import {
   chestDayCount,
   chestDaysThisWeek,
   weekStartOf,
+  addCardToWallet,
+  newlyCompletedAlbums,
+  rollCard,
   cleanLimits,
   defaultLimits,
   emptyFamilyRewards,
@@ -46,6 +49,7 @@ import {
   type ShopItem,
   type Wallet,
 } from "@/lib/rewards";
+import { ALBUM_COMPLETE_COINS, QUIZ_DUST, RARITY_INFO, findCard } from "@/data/cards";
 import { calculateLevelInfo } from "@/features/progression/xpEngine";
 import { applyInactivityDecay } from "@/features/progression/xpRules";
 import { buildChildReport } from "@/lib/familyReport";
@@ -208,6 +212,12 @@ function rhythmInfo(wallet: Wallet, today: string) {
     milestonesClaimed: wallet.milestones ?? [],
     weekDays: chestDaysThisWeek(wallet.entries, today),
     weeklyClaimed: (wallet.weeklyClaimed ?? []).includes(weekStartOf(today)),
+    collection: {
+      cards: wallet.cards ?? {},
+      glowing: wallet.glowing ?? [],
+      stardust: wallet.stardust ?? 0,
+      albumsDone: wallet.albumsDone ?? [],
+    },
   };
 }
 
@@ -576,10 +586,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const existing = wallet.entries.find((e) => e.kind === "chest" && e.date === today);
       const rewards = await loadRewards(kv, session.code);
       if (existing) {
+        const last = wallet.lastCard;
         return NextResponse.json({
           coins: existing.coins,
           already: true,
           balance: walletBalance(wallet, rewards, session.memberId),
+          card: last && last.date === today && last.source === "daily" ? last : null,
+          ...rhythmInfo(wallet, today),
         });
       }
       const recent = wallet.entries.filter((e) => e.kind === "chest").map((e) => e.coins);
@@ -598,12 +611,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       }
       wallet.milestones = [...claimed].sort((a, b) => a - b);
       wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
+      // Mỗi rương ngày có 1 thẻ sưu tầm
+      const drop = addCardToWallet(
+        wallet,
+        rollCard(`${session.code}:${session.memberId}:${today}:card`, wallet.cards ?? {})
+      );
+      wallet.lastCard = { ...drop, date: today, source: "daily" };
       await kv.set(walletKey(session.code, session.memberId), wallet);
       return NextResponse.json({
         coins,
         already: false,
         balance: walletBalance(wallet, rewards, session.memberId),
         milestones: reached,
+        card: drop,
         ...rhythmInfo(wallet, today),
       });
     }
@@ -625,12 +645,70 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       wallet.entries.push({ date: today, coins: WEEKLY_COINS, kind: "weekly", note: "Rương Tuần", at: Date.now() });
       wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
       wallet.earned += WEEKLY_COINS;
+      const weeklyDrop = addCardToWallet(
+        wallet,
+        rollCard(`${session.code}:${session.memberId}:${week}:weekly`, wallet.cards ?? {}, "rare")
+      );
+      wallet.lastCard = { ...weeklyDrop, date: today, source: "weekly" };
       await kv.set(walletKey(session.code, session.memberId), wallet);
       return NextResponse.json({
         coins: WEEKLY_COINS,
+        card: weeklyDrop,
         balance: walletBalance(wallet, rewards, session.memberId),
         ...rhythmInfo(wallet, today),
       });
+    }
+
+    /* Album thẻ: trả lời đúng câu đố thì thẻ phát sáng */
+    if (action === "cardQuiz") {
+      const card = findCard(String(body.cardId ?? ""));
+      if (!card) return bad("Không tìm thấy thẻ.", 404);
+      const today = todayVn();
+      const wallet = await loadWallet(kv, session.code, session.memberId);
+      if (!wallet.cards?.[card.id]) return bad("Em chưa có thẻ này.");
+      if ((wallet.glowing ?? []).includes(card.id)) {
+        return NextResponse.json({ correct: true, already: true, ...rhythmInfo(wallet, today) });
+      }
+      if (String(body.answer ?? "") !== card.answer) {
+        return NextResponse.json({ correct: false, ...rhythmInfo(wallet, today) });
+      }
+      wallet.glowing = [...(wallet.glowing ?? []), card.id];
+      wallet.stardust = (wallet.stardust ?? 0) + QUIZ_DUST;
+      const completed = newlyCompletedAlbums(wallet);
+      for (const albumId of completed) {
+        wallet.albumsDone = [...(wallet.albumsDone ?? []), albumId];
+        wallet.entries.push({
+          date: today,
+          coins: ALBUM_COMPLETE_COINS,
+          kind: "milestone",
+          note: "Hoàn thành album thẻ",
+          at: Date.now(),
+        });
+        wallet.earned += ALBUM_COMPLETE_COINS;
+      }
+      wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
+      await kv.set(walletKey(session.code, session.memberId), wallet);
+      const rewards = await loadRewards(kv, session.code);
+      return NextResponse.json({
+        correct: true,
+        completedAlbums: completed,
+        balance: walletBalance(wallet, rewards, session.memberId),
+        ...rhythmInfo(wallet, today),
+      });
+    }
+
+    /* Đổi bụi sao lấy một thẻ Thường/Hiếm em chưa có */
+    if (action === "craftCard") {
+      const card = findCard(String(body.cardId ?? ""));
+      if (!card) return bad("Không tìm thấy thẻ.", 404);
+      const cost = RARITY_INFO[card.rarity].craftCost;
+      const wallet = await loadWallet(kv, session.code, session.memberId);
+      if (wallet.cards?.[card.id]) return bad("Em đã có thẻ này rồi.");
+      if ((wallet.stardust ?? 0) < cost) return bad(`Em cần ${cost} bụi sao (đang có ${wallet.stardust ?? 0}).`);
+      wallet.stardust = (wallet.stardust ?? 0) - cost;
+      wallet.cards = { ...(wallet.cards ?? {}), [card.id]: 1 };
+      await kv.set(walletKey(session.code, session.memberId), wallet);
+      return NextResponse.json({ ok: true, ...rhythmInfo(wallet, todayVn()) });
     }
 
     if (action === "redeem") {

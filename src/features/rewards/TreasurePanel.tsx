@@ -7,6 +7,7 @@ import { StarFoxMascot } from "@/components/StarFoxMascot";
 import { OUTFITS } from "@/components/outfits";
 import { CHEST_ODDS, MILESTONES, WEEKLY_COINS, WEEKLY_DAYS_NEEDED, type CoinEntry, type Redemption, type ShopItem } from "@/lib/rewards";
 import { playUiTone } from "@/lib/sound";
+import { AlbumPanel, type CollectionState } from "@/features/cards/AlbumPanel";
 
 interface WalletState {
   today: string;
@@ -22,6 +23,7 @@ interface WalletState {
   milestonesClaimed: number[];
   weekDays: number;
   weeklyClaimed: boolean;
+  collection: CollectionState;
 }
 
 const STATUS: Record<Redemption["status"], { label: string; cls: string }> = {
@@ -46,6 +48,7 @@ export const TreasurePanel: React.FC<{
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [view, setView] = useState<"wallet" | "album">("wallet");
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -111,8 +114,46 @@ export const TreasurePanel: React.FC<{
   const pendingCount = state.redemptions.filter((r) => r.status === "pending").length;
   const sortedItems = [...state.items].sort((a, b) => a.price - b.price);
 
+  const tabs = (
+    <div className="flex gap-2">
+      {(
+        [
+          ["wallet", "🪙 Ví & Quà"],
+          ["album", `🃏 Album thẻ (${Object.keys(state.collection?.cards ?? {}).length})`],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => setView(id)}
+          className={`px-4 py-2 text-sm ${view === id ? "clay-btn-primary" : "clay-btn-ghost text-slate-700 dark:text-slate-200"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (view === "album") {
+    return (
+      <div className="space-y-4">
+        {tabs}
+        <AlbumPanel
+          session={session}
+          collection={state.collection ?? { cards: {}, glowing: [], stardust: 0, albumsDone: [] }}
+          soundEnabled={soundEnabled}
+          onUpdate={({ collection, balance }) => {
+            setState((prev) => (prev ? { ...prev, collection, balance: balance ?? prev.balance } : prev));
+            if (typeof balance === "number") onBalance(balance);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
+      {tabs}
       {/* Ví + hũ tiết kiệm */}
       <div className="clay-card grid gap-4 p-5 sm:grid-cols-[1fr_1.3fr] sm:p-6">
         <div className="flex items-center gap-4">

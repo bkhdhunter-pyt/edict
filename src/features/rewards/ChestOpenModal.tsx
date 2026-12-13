@@ -6,7 +6,9 @@ import { X } from "lucide-react";
 import { playChestCoinsSound, playChestShakeSound, playMilestoneFanfare } from "@/lib/sound";
 import { OUTFITS } from "@/components/outfits";
 import { StarFoxMascot } from "@/components/StarFoxMascot";
-import type { Milestone } from "@/lib/rewards";
+import type { CardDrop, Milestone } from "@/lib/rewards";
+import { RARITY_INFO, findCard } from "@/data/cards";
+import { CollectibleCard } from "@/features/cards/CollectibleCard";
 
 export interface ChestResult {
   /** Số tiền vàng; null khi đang chờ máy chủ */
@@ -21,6 +23,8 @@ export interface ChestResult {
   variant?: "daily" | "weekly";
   /** Mốc chăm chỉ vừa chạm trong lần mở này */
   milestones?: Milestone[];
+  /** Thẻ sưu tầm trong rương */
+  card?: CardDrop | null;
 }
 
 const CHEERS: Record<number, string> = {
@@ -64,7 +68,10 @@ export const ChestOpenModal: React.FC<{
     setPhase("open");
     const coins = result.coins ?? 0;
     playChestCoinsSound(Math.max(1, coins), soundEnabled);
-    if (result.milestones?.length) window.setTimeout(() => playMilestoneFanfare(soundEnabled), 1400);
+    const dropped = result.card ? findCard(result.card.id) : undefined;
+    if (result.milestones?.length || (dropped && (dropped.rarity === "epic" || dropped.rarity === "legendary"))) {
+      window.setTimeout(() => playMilestoneFanfare(soundEnabled), 1400);
+    }
     if (!reducedMotion()) {
       const gold = ["#FBBF24", "#F59E0B", "#FDE68A", "#FFFFFF"];
       confetti({ particleCount: 60 + coins * 25, spread: 70 + coins * 8, origin: { y: 0.45 }, colors: gold });
@@ -80,6 +87,7 @@ export const ChestOpenModal: React.FC<{
   const weekly = result.variant === "weekly";
   const golden = coins >= 5 && !weekly;
   const milestones = result.milestones ?? [];
+  const cardDef = result.card ? findCard(result.card.id) : undefined;
 
   return (
     <div
@@ -90,7 +98,7 @@ export const ChestOpenModal: React.FC<{
       onClick={phase === "open" ? onClose : undefined}
     >
       <div
-        className={`clay-card relative w-full max-w-sm overflow-hidden p-6 text-center ${golden && phase === "open" ? "animate-gold-glow" : ""}`}
+        className={`clay-card relative max-h-[92vh] w-full max-w-sm overflow-y-auto p-6 text-center ${golden && phase === "open" ? "animate-gold-glow" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         {phase === "open" ? (
@@ -154,6 +162,21 @@ export const ChestOpenModal: React.FC<{
                 ) : null}
               </>
             )}
+            {cardDef && result.card ? (
+              <div className="mt-4 flex flex-col items-center">
+                <div className="animate-card-drop" style={{ animationDelay: "0.9s" }}>
+                  <CollectibleCard card={cardDef} owned />
+                </div>
+                <p
+                  className="animate-chest-pop mt-2 text-sm font-extrabold text-violet-700 dark:text-violet-300"
+                  style={{ animationDelay: "1.5s" }}
+                >
+                  {result.card.isNew
+                    ? `🃏 Thẻ ${RARITY_INFO[cardDef.rarity].nameVi} mới vào Album!`
+                    : `Thẻ trùng → +${result.card.dust} bụi sao ✨`}
+                </p>
+              </div>
+            ) : null}
             {milestones.map((m) => (
               <div
                 key={m.days}

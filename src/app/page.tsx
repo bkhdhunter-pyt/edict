@@ -84,7 +84,14 @@ import { FamilyGate } from "@/features/family/FamilyGate";
 import { LeaderboardPanel } from "@/features/family/LeaderboardPanel";
 import { ParentPanel } from "@/features/family/ParentPanel";
 import { StudyTimeGuard } from "@/features/wellbeing/StudyTimeGuard";
-import { MILESTONES, WEEKLY_XP, defaultLimits, type Milestone, type StudyLimits } from "@/lib/rewards";
+import {
+  MILESTONES,
+  WEEKLY_XP,
+  defaultLimits,
+  type CardDrop,
+  type Milestone,
+  type StudyLimits,
+} from "@/lib/rewards";
 
 interface RhythmInfo {
   chestDays: number;
@@ -808,11 +815,17 @@ export default function HomePage(): React.JSX.Element {
     // Máy chủ quyết định số tiền vàng; chỉ đánh dấu đã mở khi máy chủ trả lời
     chestBusyRef.current = true;
     setChestResult({ coins: null, xp: CHEST_XP });
-    familyApi<{ coins: number; balance: number; milestones?: Milestone[] } & RhythmInfo>("openChest", {
+    familyApi<{ coins: number; balance: number; milestones?: Milestone[]; card?: CardDrop | null } & RhythmInfo>("openChest", {
       token: session.token,
     })
       .then((res) => {
-        setChestResult({ coins: res.coins, balance: res.balance, xp: CHEST_XP, milestones: res.milestones });
+        setChestResult({
+          coins: res.coins,
+          balance: res.balance,
+          xp: CHEST_XP,
+          milestones: res.milestones,
+          card: res.card,
+        });
         markClaimed(res.chestDays);
         if (typeof res.weekDays === "number") applyRhythm(res);
       })
@@ -832,9 +845,11 @@ export default function HomePage(): React.JSX.Element {
     if (!session || chestBusyRef.current) return;
     chestBusyRef.current = true;
     setChestResult({ coins: null, xp: WEEKLY_XP, variant: "weekly" });
-    familyApi<{ coins: number; balance: number } & RhythmInfo>("openWeeklyChest", { token: session.token })
+    familyApi<{ coins: number; balance: number; card?: CardDrop } & RhythmInfo>("openWeeklyChest", {
+      token: session.token,
+    })
       .then((res) => {
-        setChestResult({ coins: res.coins, balance: res.balance, xp: WEEKLY_XP, variant: "weekly" });
+        setChestResult({ coins: res.coins, balance: res.balance, xp: WEEKLY_XP, variant: "weekly", card: res.card });
         applyRhythm(res);
         awardXp(WEEKLY_XP, "Mở Rương Tuần");
       })
@@ -934,7 +949,7 @@ export default function HomePage(): React.JSX.Element {
     <OutfitContext.Provider value={equippedOutfit}>
     <div className="min-h-screen pb-14">
       {/* Thanh điều hướng nổi Claymorphism */}
-      <header className="sticky top-3 z-40 mx-auto max-w-6xl px-3 sm:px-5">
+      <header className="relative z-40 mx-auto mt-3 max-w-6xl px-3 sm:sticky sm:top-3 sm:mt-0 sm:px-5">
         <div className="clay-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
           {/* Thương hiệu & Linh vật */}
           <div className="flex items-center gap-2.5">
