@@ -120,7 +120,7 @@ export const DailyQuestCard: React.FC<DailyQuestCardProps> = ({
           {quest.chestClaimed
             ? "Đã mở rương hôm nay — hẹn gặp em ngày mai!"
             : allDone
-              ? `Mở Rương Kho Báu (+${CHEST_XP} XP & 1 Băng Giữ Lửa)`
+              ? `Mở Rương Kho Báu (1–5 🪙 · +${CHEST_XP} XP · 1 Băng Giữ Lửa)`
               : "Hoàn thành 3 nhiệm vụ để mở Rương Kho Báu"}
         </button>
       </div>

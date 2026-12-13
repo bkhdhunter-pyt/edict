@@ -123,3 +123,70 @@ export function speakEnglishText(
   }
   window.speechSynthesis.speak(utterance);
 }
+
+type ToneStep = { f: number; t: number; d: number; v?: number; type?: OscillatorType };
+
+/** Phát một chuỗi nốt ngắn (dùng chung cho rương, chuông nghỉ) */
+function playSequence(steps: ToneStep[]): void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const start = ctx.currentTime + 0.02;
+    let end = 0;
+    for (const s of steps) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = s.type ?? "triangle";
+      osc.frequency.setValueAtTime(s.f, start + s.t);
+      gain.gain.setValueAtTime(s.v ?? 0.1, start + s.t);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + s.t + s.d);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start + s.t);
+      osc.stop(start + s.t + s.d + 0.02);
+      end = Math.max(end, s.t + s.d);
+    }
+    window.setTimeout(() => void ctx.close().catch(() => undefined), (end + 0.3) * 1000);
+  } catch {
+    // Bỏ qua nếu Web Audio không khả dụng
+  }
+}
+
+/** Rương rung "cạch cạch" trước khi bật nắp */
+export function playChestShakeSound(enabled = true): void {
+  if (!enabled || typeof window === "undefined") return;
+  playSequence([
+    { f: 140, t: 0, d: 0.08, v: 0.12, type: "square" },
+    { f: 120, t: 0.22, d: 0.08, v: 0.12, type: "square" },
+    { f: 160, t: 0.5, d: 0.1, v: 0.13, type: "square" },
+  ]);
+}
+
+/** Nắp bật + tiếng "keng" cho từng đồng vàng; 5 đồng thì thêm hồi kèn nhỏ */
+export function playChestCoinsSound(coins: number, enabled = true): void {
+  if (!enabled || typeof window === "undefined") return;
+  const steps: ToneStep[] = [{ f: 330, t: 0, d: 0.18, v: 0.1, type: "sawtooth" }];
+  for (let i = 0; i < coins; i++) {
+    const t = 0.18 + i * 0.16;
+    steps.push({ f: 1318.5, t, d: 0.12, v: 0.09, type: "sine" });
+    steps.push({ f: 1975.5, t: t + 0.04, d: 0.16, v: 0.06, type: "sine" });
+  }
+  if (coins >= 5) {
+    const t = 0.25 + coins * 0.16;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+      steps.push({ f, t: t + i * 0.1, d: 0.3, v: 0.1, type: "triangle" })
+    );
+  }
+  playSequence(steps);
+}
+
+/** Chuông gió êm báo giờ nghỉ */
+export function playBreakChime(enabled = true): void {
+  if (!enabled || typeof window === "undefined") return;
+  playSequence(
+    [784, 659.25, 523.25, 659.25].map((f, i) => ({ f, t: i * 0.35, d: 1.1, v: 0.07, type: "sine" as const }))
+  );
+}

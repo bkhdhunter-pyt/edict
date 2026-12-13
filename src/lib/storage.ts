@@ -167,6 +167,7 @@ export function loadProgress(): LearnerProgress {
       lessonScores: parsed.lessonScores ?? {},
       mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : [],
       studyLog: parsed.studyLog ?? {},
+      studyMinutes: parsed.studyMinutes ?? {},
       lastStudyDate,
       decayCheckedDate: today,
       lastDecay:

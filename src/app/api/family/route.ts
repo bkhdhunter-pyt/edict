@@ -22,7 +22,24 @@ import {
   registerPinFailure,
   saveFamily,
   verifyPin,
+  rewardsKey,
+  walletKey,
 } from "@/lib/familyStore";
+import {
+  MAX_REDEMPTIONS,
+  MAX_SHOP_ITEMS,
+  MAX_WALLET_ENTRIES,
+  cleanLimits,
+  defaultLimits,
+  emptyFamilyRewards,
+  emptyWallet,
+  rollChestCoins,
+  spentCoins,
+  type FamilyRewards,
+  type Redemption,
+  type ShopItem,
+  type Wallet,
+} from "@/lib/rewards";
 import { calculateLevelInfo } from "@/features/progression/xpEngine";
 import { applyInactivityDecay } from "@/features/progression/xpRules";
 import { buildChildReport } from "@/lib/familyReport";
@@ -148,6 +165,54 @@ function cleanArenaResult(body: Body): ArenaResult | null {
   if (!Number.isInteger(correct) || correct < 0 || correct > total) return null;
   if (score < 0 || score > correct * 150 || ms < 0 || ms > 3_600_000) return null;
   return { score: Math.round(score), correct, total, ms: Math.round(ms), grade: lessonGradeFor(grade), at: Date.now() };
+}
+
+
+/* ---------- Tiền vàng & Cửa hàng quà ---------- */
+
+const PARENT_PIN_REGEX = /^\d{4,6}$/;
+const PARENT_FAIL_ID = "__parent__";
+const MAX_PENDING_PER_CHILD = 5;
+
+async function loadRewards(kv: NonNullable<ReturnType<typeof getKv>>, code: string): Promise<FamilyRewards> {
+  const r = await kv.get<FamilyRewards>(rewardsKey(code));
+  if (!r) return emptyFamilyRewards();
+  return {
+    parentPinHash: r.parentPinHash,
+    items: Array.isArray(r.items) ? r.items : [],
+    redemptions: Array.isArray(r.redemptions) ? r.redemptions : [],
+    limits: r.limits ?? {},
+    goals: r.goals ?? {},
+  };
+}
+
+async function loadWallet(kv: NonNullable<ReturnType<typeof getKv>>, code: string, memberId: string): Promise<Wallet> {
+  const w = await kv.get<Wallet>(walletKey(code, memberId));
+  return w && Array.isArray(w.entries) ? w : emptyWallet();
+}
+
+function walletBalance(wallet: Wallet, rewards: FamilyRewards, memberId: string): number {
+  return Math.max(0, wallet.earned - spentCoins(rewards.redemptions, memberId));
+}
+
+function cleanShopItems(raw: unknown): ShopItem[] | null {
+  if (!Array.isArray(raw) || raw.length > MAX_SHOP_ITEMS) return null;
+  const items: ShopItem[] = [];
+  for (const it of raw as Record<string, unknown>[]) {
+    const name = cleanName(it?.name);
+    const price = Math.round(Number(it?.price));
+    if (!name || !Number.isFinite(price) || price < 1 || price > 9999) return null;
+    const emoji = typeof it.emoji === "string" && it.emoji.trim() ? [...it.emoji.trim()].slice(0, 2).join("") : "🎁";
+    items.push({
+      id: typeof it.id === "string" && /^[\w-]{1,24}$/.test(it.id) ? it.id : randomUUID().slice(0, 8),
+      emoji,
+      name: String(it.name).trim().replace(/\s+/g, " ").slice(0, 48),
+      price,
+      kind: it.kind === "gift" ? "gift" : "spirit",
+      active: it.active !== false,
+    });
+  }
+  return items;
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -288,6 +353,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const oldDataKey = memberDataKey(session.code, session.memberId);
       const data = await kv.get<MemberData>(oldDataKey);
       if (data) await kv.set(memberDataKey(target, member.id), data);
+      const oldWallet = await kv.get<Wallet>(walletKey(session.code, session.memberId));
+      if (oldWallet) {
+        // Quà đã đổi ở nhà cũ vẫn tính là đã tiêu
+        const oldRewards = await loadRewards(kv, session.code);
+        const spent = spentCoins(oldRewards.redemptions, session.memberId);
+        await kv.set(walletKey(target, member.id), { ...oldWallet, earned: Math.max(0, oldWallet.earned - spent) });
+        await kv.del(walletKey(session.code, session.memberId));
+      }
       to.members.push(member);
       await saveFamily(kv, to);
 
@@ -452,6 +525,208 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       if (!prevDuel.pending) return bad("Em đã đấu trận này rồi!", 409);
       await kv.set(key, result, ARENA_TTL * 2);
       return NextResponse.json({ ok: true });
+    }
+
+    /* ---------- Ví tiền vàng của bé + Cửa hàng quà ---------- */
+    if (action === "walletState") {
+      const family = await loadFamily(kv, session.code);
+      const me = family?.members.find((m) => m.id === session.memberId);
+      if (!family || !me) return bad("Không tìm thấy hồ sơ.", 404);
+      const [wallet, rewards] = await Promise.all([
+        loadWallet(kv, session.code, me.id),
+        loadRewards(kv, session.code),
+      ]);
+      const today = todayVn();
+      const todayChest = wallet.entries.find((e) => e.kind === "chest" && e.date === today);
+      return NextResponse.json({
+        today,
+        balance: walletBalance(wallet, rewards, me.id),
+        earned: wallet.earned,
+        entries: wallet.entries.slice(-30),
+        todayChest: todayChest?.coins ?? null,
+        items: rewards.items.filter((i) => i.active),
+        redemptions: rewards.redemptions.filter((r) => r.memberId === me.id).slice(-20),
+        limits: rewards.limits[me.id] ?? defaultLimits(me.grade),
+        goal: rewards.goals[me.id] ?? null,
+        hasParentPin: Boolean(rewards.parentPinHash),
+      });
+    }
+
+    /* Mở rương: máy chủ tung số tiền vàng, mỗi ngày đúng 1 lần (mở lại vẫn ra kết quả cũ) */
+    if (action === "openChest") {
+      const today = todayVn();
+      const wallet = await loadWallet(kv, session.code, session.memberId);
+      const existing = wallet.entries.find((e) => e.kind === "chest" && e.date === today);
+      const rewards = await loadRewards(kv, session.code);
+      if (existing) {
+        return NextResponse.json({
+          coins: existing.coins,
+          already: true,
+          balance: walletBalance(wallet, rewards, session.memberId),
+        });
+      }
+      const recent = wallet.entries.filter((e) => e.kind === "chest").map((e) => e.coins);
+      const coins = rollChestCoins(`${session.code}:${session.memberId}:${today}`, recent);
+      wallet.entries.push({ date: today, coins, kind: "chest", at: Date.now() });
+      wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
+      wallet.earned += coins;
+      await kv.set(walletKey(session.code, session.memberId), wallet);
+      return NextResponse.json({
+        coins,
+        already: false,
+        balance: walletBalance(wallet, rewards, session.memberId),
+      });
+    }
+
+    if (action === "redeem") {
+      const rewards = await loadRewards(kv, session.code);
+      const item = rewards.items.find((i) => i.id === body.itemId && i.active);
+      if (!item) return bad("Món quà này không còn trong cửa hàng.", 404);
+      const pending = rewards.redemptions.filter(
+        (r) => r.memberId === session.memberId && r.status === "pending"
+      ).length;
+      if (pending >= MAX_PENDING_PER_CHILD) {
+        return bad("Em đang chờ bố mẹ duyệt 5 món rồi, đợi bố mẹ trao quà đã nhé!");
+      }
+      const wallet = await loadWallet(kv, session.code, session.memberId);
+      const balance = walletBalance(wallet, rewards, session.memberId);
+      if (balance < item.price) return bad(`Em cần thêm ${item.price - balance} tiền vàng nữa.`);
+      const redemption: Redemption = {
+        id: randomUUID().slice(0, 10),
+        memberId: session.memberId,
+        itemId: item.id,
+        emoji: item.emoji,
+        name: item.name,
+        price: item.price,
+        status: "pending",
+        createdAt: Date.now(),
+      };
+      rewards.redemptions = [...rewards.redemptions, redemption].slice(-MAX_REDEMPTIONS);
+      if (rewards.goals[session.memberId] === item.id) delete rewards.goals[session.memberId];
+      await kv.set(rewardsKey(session.code), rewards);
+      return NextResponse.json({ redemption, balance: balance - item.price });
+    }
+
+    if (action === "cancelRedeem") {
+      const rewards = await loadRewards(kv, session.code);
+      const r = rewards.redemptions.find((x) => x.id === body.id && x.memberId === session.memberId);
+      if (!r || r.status !== "pending") return bad("Không huỷ được yêu cầu này.");
+      r.status = "cancelled";
+      r.resolvedAt = Date.now();
+      await kv.set(rewardsKey(session.code), rewards);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "setGoal") {
+      const rewards = await loadRewards(kv, session.code);
+      const itemId = String(body.itemId ?? "");
+      if (itemId && !rewards.items.some((i) => i.id === itemId && i.active)) return bad("Không tìm thấy món quà.");
+      if (itemId) rewards.goals[session.memberId] = itemId;
+      else delete rewards.goals[session.memberId];
+      await kv.set(rewardsKey(session.code), rewards);
+      return NextResponse.json({ ok: true });
+    }
+
+    /* ---------- Phụ huynh (cần Mã phụ huynh) ---------- */
+    if (action === "parentSetPin") {
+      const pin = String(body.pin ?? "");
+      if (!PARENT_PIN_REGEX.test(pin)) return bad("Mã phụ huynh gồm 4–6 chữ số.");
+      const rewards = await loadRewards(kv, session.code);
+      if (rewards.parentPinHash) {
+        if ((await getPinFailures(kv, session.code, PARENT_FAIL_ID)) >= MAX_FAILS) {
+          return bad("Nhập sai nhiều lần, thử lại sau 10 phút.", 429);
+        }
+        if (!verifyPin(String(body.oldPin ?? ""), rewards.parentPinHash)) {
+          await registerPinFailure(kv, session.code, PARENT_FAIL_ID);
+          return bad("Mã phụ huynh cũ chưa đúng.", 401);
+        }
+      }
+      rewards.parentPinHash = hashPin(pin);
+      await kv.set(rewardsKey(session.code), rewards);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (typeof action === "string" && action.startsWith("parent")) {
+      const rewards = await loadRewards(kv, session.code);
+      if (!rewards.parentPinHash) return bad("Bố mẹ cần tạo Mã phụ huynh trước.", 403);
+      if ((await getPinFailures(kv, session.code, PARENT_FAIL_ID)) >= MAX_FAILS) {
+        return bad("Nhập sai Mã phụ huynh nhiều lần, thử lại sau 10 phút.", 429);
+      }
+      if (!verifyPin(String(body.parentPin ?? ""), rewards.parentPinHash)) {
+        const fails = await registerPinFailure(kv, session.code, PARENT_FAIL_ID);
+        return bad(`Mã phụ huynh chưa đúng (còn ${Math.max(0, MAX_FAILS - fails)} lần thử).`, 401);
+      }
+      await clearPinFailures(kv, session.code, PARENT_FAIL_ID);
+      const family = await loadFamily(kv, session.code);
+      if (!family) return bad("Không tìm thấy gia đình.", 404);
+
+      if (action === "parentVerify") return NextResponse.json({ ok: true });
+
+      if (action === "parentState") {
+        const children = await Promise.all(
+          family.members.map(async (m) => {
+            const wallet = await loadWallet(kv, session.code, m.id);
+            return {
+              ...publicMember(m),
+              balance: walletBalance(wallet, rewards, m.id),
+              earned: wallet.earned,
+              entries: wallet.entries.slice(-15),
+              limits: rewards.limits[m.id] ?? defaultLimits(m.grade),
+            };
+          })
+        );
+        return NextResponse.json({
+          items: rewards.items,
+          redemptions: rewards.redemptions.slice(-100),
+          children,
+        });
+      }
+
+      if (action === "parentSaveItems") {
+        const items = cleanShopItems(body.items);
+        if (!items) return bad("Danh sách quà chưa hợp lệ (mỗi món cần tên và giá từ 1 đến 9999).");
+        rewards.items = items;
+        await kv.set(rewardsKey(session.code), rewards);
+        return NextResponse.json({ items });
+      }
+
+      if (action === "parentResolve") {
+        const r = rewards.redemptions.find((x) => x.id === body.id);
+        if (!r || r.status !== "pending") return bad("Yêu cầu này đã được xử lý.");
+        r.status = body.approve ? "approved" : "rejected";
+        r.resolvedAt = Date.now();
+        await kv.set(rewardsKey(session.code), rewards);
+        return NextResponse.json({ ok: true });
+      }
+
+      if (action === "parentSaveLimits") {
+        const member = family.members.find((m) => m.id === body.memberId);
+        if (!member) return bad("Không tìm thấy bé.", 404);
+        rewards.limits[member.id] = cleanLimits(body.limits, member.grade);
+        await kv.set(rewardsKey(session.code), rewards);
+        return NextResponse.json({ limits: rewards.limits[member.id] });
+      }
+
+      if (action === "parentBonus") {
+        const member = family.members.find((m) => m.id === body.memberId);
+        if (!member) return bad("Không tìm thấy bé.", 404);
+        const coins = Math.round(Number(body.coins));
+        if (!Number.isFinite(coins) || coins === 0 || Math.abs(coins) > 100) {
+          return bad("Số tiền vàng từ -100 đến 100 (khác 0).");
+        }
+        const wallet = await loadWallet(kv, session.code, member.id);
+        const balance = walletBalance(wallet, rewards, member.id);
+        const applied = Math.max(coins, -balance);
+        if (applied === 0) return bad("Ví của bé đang hết tiền vàng.");
+        const note = typeof body.note === "string" ? body.note.trim().slice(0, 60) : "";
+        wallet.entries.push({ date: todayVn(), coins: applied, kind: "bonus", note: note || undefined, at: Date.now() });
+        wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
+        wallet.earned += applied;
+        await kv.set(walletKey(session.code, member.id), wallet);
+        return NextResponse.json({ balance: balance + applied });
+      }
+
+      return bad("Thao tác không hợp lệ.");
     }
 
     if (action === "logout") {

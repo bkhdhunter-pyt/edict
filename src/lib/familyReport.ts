@@ -21,6 +21,9 @@ export interface ChildReport {
   studyDays: Array<[string, number]>;
   activeDays7: number;
   xp7: number;
+  /** Số phút học thật trong 7 ngày (đồng hồ nghỉ giải lao) */
+  minutes7: number;
+  minutesToday: number;
   unitsDone: number;
   unitsStarted: number;
   parts: Record<ReportPart, PartStat>;
@@ -43,6 +46,7 @@ export function buildChildReport(progress: unknown, today: string): ChildReport 
   const mistakes = Array.isArray(p.mistakes) ? (p.mistakes as Array<Record<string, unknown>>) : [];
 
   const days = lastDays(today, 14);
+  const minutes = (p.studyMinutes ?? {}) as Record<string, number>;
   const studyDays = days.map((d): [string, number] => [d, Number(log[d] ?? 0) || 0]);
   const last7 = studyDays.slice(-7);
 
@@ -99,6 +103,8 @@ export function buildChildReport(progress: unknown, today: string): ChildReport 
     studyDays,
     activeDays7: last7.filter(([, xp]) => xp > 0).length,
     xp7: last7.reduce((s, [, xp]) => s + xp, 0),
+    minutes7: last7.reduce((s, [d]) => s + (Number(minutes[d] ?? 0) || 0), 0),
+    minutesToday: Number(minutes[today] ?? 0) || 0,
     unitsDone: [...units.values()].filter((d) => d >= CORE_PARTS.length).length,
     unitsStarted: units.size,
     parts,

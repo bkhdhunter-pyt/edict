@@ -134,6 +134,8 @@ export interface LearnerProgress {
   mistakes?: MistakeEntry[];
   /** XP kiếm được theo ngày (giữ 30 ngày gần nhất) cho trang Phụ huynh */
   studyLog?: Record<string, number>;
+  /** Số phút học thật theo ngày (giữ 30 ngày) — đồng hồ nghỉ giải lao */
+  studyMinutes?: Record<string, number>;
   /** Lần trừ điểm gần nhất (để báo cho bé) */
   lastDecay?: { date: string; amount: number; days: number };
 }

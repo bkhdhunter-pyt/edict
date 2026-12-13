@@ -5,6 +5,7 @@ import { Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import { familyApi, type FamilyMemberPublic, type FamilySession } from "@/lib/familyClient";
 import { findLessonUnit } from "@/data/lessons";
 import type { ChildReport, ReportPart } from "@/lib/familyReport";
+import { ParentRewardsSection } from "./ParentRewardsSection";
 
 interface ChildRow extends FamilyMemberPublic {
   xp: number;
@@ -168,6 +169,7 @@ export const ParentPanel: React.FC<{ session: FamilySession }> = ({ session }) =
           <p className="text-xs font-semibold text-slate-500">
             Số liệu lấy từ lần đồng bộ gần nhất của mỗi bé. Biểu đồ ngày chỉ có từ khi có bản cập nhật này.
           </p>
+          <ParentRewardsSection session={session} />
           {rows.map((c) => (
             <ChildCard key={c.id} child={c} />
           ))}
@@ -194,11 +196,12 @@ const ChildCard: React.FC<{ child: ChildRow }> = ({ child }) => {
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Tile label="Ngày học (7 ngày)" value={`${r.activeDays7}/7`} />
         <Tile label="XP 7 ngày" value={String(r.xp7)} />
         <Tile label="Unit hoàn thành" value={`${r.unitsDone}`} sub={`đã bắt đầu ${r.unitsStarted}`} />
         <Tile label="Thi đấu (7 ngày)" value={`${child.arenaDays7} ngày`} />
+        <Tile label="Phút học hôm nay" value={`${r.minutesToday ?? 0}`} sub={`7 ngày: ${r.minutes7 ?? 0} phút`} />
       </div>
 
       <p className="mt-4 text-xs font-extrabold uppercase tracking-wider text-slate-500">XP mỗi ngày (14 ngày)</p>

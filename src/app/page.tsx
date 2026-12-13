@@ -17,6 +17,7 @@ import {
   Moon,
   Sun,
   Trophy,
+  Coins,
   LogOut,
   GraduationCap,
 } from "lucide-react";
@@ -82,6 +83,10 @@ import { LevelContext } from "@/components/evolution";
 import { FamilyGate } from "@/features/family/FamilyGate";
 import { LeaderboardPanel } from "@/features/family/LeaderboardPanel";
 import { ParentPanel } from "@/features/family/ParentPanel";
+import { StudyTimeGuard } from "@/features/wellbeing/StudyTimeGuard";
+import { defaultLimits, type StudyLimits } from "@/lib/rewards";
+import { TreasurePanel } from "@/features/rewards/TreasurePanel";
+import { ChestOpenModal, type ChestResult } from "@/features/rewards/ChestOpenModal";
 import {
   type FamilySession,
   type MemberDataPayload,
@@ -162,6 +167,7 @@ type NavTab =
   | "games"
   | "tutor"
   | "notebook"
+  | "treasure"
   | "family";
 
 export default function HomePage(): React.JSX.Element {
@@ -711,24 +717,89 @@ export default function HomePage(): React.JSX.Element {
     [awardXp, progress.bossDefeated]
   );
 
-  const handleClaimChest = useCallback(() => {
-    const dq = ensureToday(progress.dailyQuest);
-    if (!isAllQuestsDone(dq) || dq.chestClaimed) return;
+  // Kết quả rương đang hiện (null = không mở hộp thoại)
+  const [chestResult, setChestResult] = useState<ChestResult | null>(null);
+  const [coinBalance, setCoinBalance] = useState<number | null>(null);
+  const chestBusyRef = useRef(false);
+
+  const [studyLimits, setStudyLimits] = useState<StudyLimits>(() => defaultLimits());
+  const [hasParentPin, setHasParentPin] = useState(false);
+
+  const refreshWallet = useCallback(() => {
+    setStudyLimits(defaultLimits(session?.member.grade));
+    if (!session) return;
+    familyApi<{ balance: number; limits: StudyLimits; hasParentPin: boolean }>("walletState", {
+      token: session.token,
+    })
+      .then((res) => {
+        setCoinBalance(res.balance);
+        setStudyLimits(res.limits);
+        setHasParentPin(res.hasParentPin);
+      })
+      .catch(() => undefined);
+  }, [session]);
+
+  const handleStudyMinutes = useCallback((date: string, minutes: number) => {
     setProgress((prev) => {
+      if ((prev.studyMinutes?.[date] ?? 0) >= minutes) return prev;
+      const kept = Object.entries(prev.studyMinutes ?? {})
+        .filter(([d]) => d !== date)
+        .sort(([a], [b]) => (a < b ? 1 : -1))
+        .slice(0, 29);
       const updated: LearnerProgress = {
         ...prev,
-        dailyQuest: { ...ensureToday(prev.dailyQuest), chestClaimed: true },
-        streakFreezes: Math.min(MAX_STREAK_FREEZES, prev.streakFreezes + 1),
+        studyMinutes: { ...Object.fromEntries(kept), [date]: minutes },
       };
       saveProgress(updated);
       return updated;
     });
-    playUiTone("correct", progress.soundEnabled);
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      confetti({ particleCount: 80, spread: 70, origin: { y: 0.4 } });
+  }, []);
+
+  useEffect(() => {
+    setCoinBalance(null);
+    refreshWallet();
+  }, [refreshWallet]);
+
+  const handleClaimChest = useCallback(() => {
+    const dq = ensureToday(progress.dailyQuest);
+    if (!isAllQuestsDone(dq) || dq.chestClaimed || chestBusyRef.current) return;
+    const markClaimed = () => {
+      setProgress((prev) => {
+        const updated: LearnerProgress = {
+          ...prev,
+          dailyQuest: { ...ensureToday(prev.dailyQuest), chestClaimed: true },
+          streakFreezes: Math.min(MAX_STREAK_FREEZES, prev.streakFreezes + 1),
+        };
+        saveProgress(updated);
+        return updated;
+      });
+      awardXp(CHEST_XP, "Mở Rương Kho Báu hằng ngày");
+    };
+    if (!session) {
+      setChestResult({ coins: null, xp: CHEST_XP, guest: true });
+      markClaimed();
+      return;
     }
-    awardXp(CHEST_XP, "Mở Rương Kho Báu hằng ngày");
-  }, [awardXp, progress.dailyQuest, progress.soundEnabled]);
+    // Máy chủ quyết định số tiền vàng; chỉ đánh dấu đã mở khi máy chủ trả lời
+    chestBusyRef.current = true;
+    setChestResult({ coins: null, xp: CHEST_XP });
+    familyApi<{ coins: number; balance: number }>("openChest", { token: session.token })
+      .then((res) => {
+        setChestResult({ coins: res.coins, balance: res.balance, xp: CHEST_XP });
+        setCoinBalance(res.balance);
+        markClaimed();
+      })
+      .catch((e: unknown) => {
+        setChestResult({
+          coins: null,
+          xp: 0,
+          error: `${(e as Error).message} Rương vẫn chờ em, lát nữa bấm mở lại nhé!`,
+        });
+      })
+      .finally(() => {
+        chestBusyRef.current = false;
+      });
+  }, [awardXp, progress.dailyQuest, session]);
 
   const handleOpenWordOfDay = useCallback(() => {
     const word = getWordOfDay(undefined, session?.member.grade);
@@ -781,6 +852,12 @@ export default function HomePage(): React.JSX.Element {
       label: "Sổ Tay & Cấp Độ",
       icon: Bookmark,
       badge: savedWords.length > 0 ? savedWords.length : undefined,
+    },
+    {
+      id: "treasure",
+      label: "Kho Báu",
+      icon: Coins,
+      badge: coinBalance !== null && coinBalance > 0 ? coinBalance : undefined,
     },
     { id: "family", label: "Thi Đấu", icon: Trophy },
   ];
@@ -925,7 +1002,7 @@ export default function HomePage(): React.JSX.Element {
         {/* Thanh Tab Chức Năng */}
         <nav
           aria-label="Điều hướng tính năng chính"
-          className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7"
+          className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-9"
         >
           {navItems.map((tab) => {
             const Icon = tab.icon;
@@ -1127,6 +1204,15 @@ export default function HomePage(): React.JSX.Element {
             }}
           />
         ) : null}
+        {activeTab === "treasure" ? (
+          <TreasurePanel
+            key={session?.member.id ?? "guest"}
+            session={session}
+            soundEnabled={progress.soundEnabled}
+            onBalance={setCoinBalance}
+            onRequireLogin={() => void handleSwitchLearner()}
+          />
+        ) : null}
         {activeTab === "family" && session ? (
           <ArenaPanel
             key={session.member.id + session.code}
@@ -1177,9 +1263,33 @@ export default function HomePage(): React.JSX.Element {
         onSelectWord={(w) => void handleQuickLookupWordString(w)}
       />
 
+      <StudyTimeGuard
+        who={session ? `${session.code}:${session.member.id}` : "guest"}
+        limits={studyLimits}
+        session={session}
+        hasParentPin={hasParentPin}
+        soundEnabled={progress.soundEnabled}
+        syncedMinutesToday={progress.studyMinutes?.[getTodayIso()] ?? 0}
+        onMinutes={handleStudyMinutes}
+      />
+
+      <ChestOpenModal
+        result={chestResult}
+        soundEnabled={progress.soundEnabled}
+        onClose={() => setChestResult(null)}
+        onGoTreasure={
+          session
+            ? () => {
+                setChestResult(null);
+                setActiveTab("treasure");
+              }
+            : undefined
+        }
+      />
+
       {/* Modal ăn mừng lên cấp (1..100) kèm nhạc chiến thắng Am-thanh-chien-thang.mp3 */}
       <LevelUpModal
-        newLevel={levelUpTarget}
+        newLevel={chestResult ? null : levelUpTarget}
         prevLevel={levelUpFrom}
         soundEnabled={progress.soundEnabled}
         onClose={() => setLevelUpTarget(null)}

@@ -131,6 +131,8 @@ export function verifyPin(pin: string, stored: string): boolean {
 export const familyKey = (code: string) => `edict:family:${code}`;
 export const memberDataKey = (code: string, memberId: string) =>
   `edict:data:${code}:${memberId}`;
+export const walletKey = (code: string, memberId: string) => `edict:wallet:${code}:${memberId}`;
+export const rewardsKey = (code: string) => `edict:rewards:${code}`;
 const sessionKey = (token: string) => `edict:session:${token}`;
 const failKey = (code: string, memberId: string) => `edict:pinfail:${code}:${memberId}`;
 
