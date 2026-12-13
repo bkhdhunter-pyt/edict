@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, RotateCcw, Timer, Volume2, X } from "lucide-react";
 import type { Question } from "./exercises";
-import { playUiTone, speakEnglishText } from "@/lib/sound";
+import { playComboSound, playUiTone, speakEnglishText } from "@/lib/sound";
 
 export interface QuizAnswerLog {
   correct: boolean;
@@ -29,6 +29,13 @@ interface QuizRunnerProps {
   scoreOf?: (answers: QuizAnswerLog[]) => number;
   /** Gọi sau mỗi câu trả lời (để ghi Sổ lỗi sai) */
   onAnswer?: (question: Question, correct: boolean) => void;
+}
+
+/** Số câu đúng liên tiếp tính từ câu gần nhất */
+function countStreak(list: QuizAnswerLog[]): number {
+  let n = 0;
+  for (let i = list.length - 1; i >= 0 && list[i].correct; i--) n++;
+  return n;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9']/g, "");
@@ -90,7 +97,10 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     const next = [...answers, { correct: ok, ms }];
     setAnswers(next);
     onAnswer?.(q, ok);
-    playUiTone(ok ? "correct" : "wrong", soundEnabled);
+    const streak = ok ? countStreak(next) : 0;
+    // Chuỗi 3, 5, 7... câu đúng liên tiếp: nhạc combo vui hơn
+    if (ok && streak >= 3 && streak % 2 === 1) playComboSound(streak, soundEnabled);
+    else playUiTone(ok ? "correct" : "wrong", soundEnabled);
     if (!ok && soundEnabled && q.speak && !timed) speakEnglishText(q.speak);
     if (timed) {
       window.setTimeout(() => goNext(next), ok ? 700 : 1400);
@@ -112,6 +122,7 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   };
 
   const lastCorrect = answers[answers.length - 1]?.correct ?? false;
+  const streakNow = countStreak(answers);
   const builtText =
     q.kind === "order" ? built.map((i) => pieces[i]).join(" ") : built.map((i) => pieces[i]).join("");
   const target = q.kind === "spell" ? q.answer.replace(/[ -]/g, "") : "";
@@ -130,6 +141,15 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
         <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
           {index + 1}/{questions.length}
         </span>
+        {streakNow >= 3 ? (
+          <span
+            key={streakNow}
+            className="animate-chest-pop inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-xs font-extrabold text-orange-800 dark:bg-orange-900/50 dark:text-orange-200"
+            title="Số câu đúng liên tiếp"
+          >
+            🔥 {streakNow} liên tiếp
+          </span>
+        ) : null}
         {timed ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-extrabold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">
             <Timer className="h-3.5 w-3.5" /> {revealed ? "–" : `${elapsed}s`}

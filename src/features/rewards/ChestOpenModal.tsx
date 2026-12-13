@@ -3,7 +3,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { X } from "lucide-react";
-import { playChestCoinsSound, playChestShakeSound } from "@/lib/sound";
+import { playChestCoinsSound, playChestShakeSound, playMilestoneFanfare } from "@/lib/sound";
+import { OUTFITS } from "@/components/outfits";
+import { StarFoxMascot } from "@/components/StarFoxMascot";
+import type { Milestone } from "@/lib/rewards";
 
 export interface ChestResult {
   /** Số tiền vàng; null khi đang chờ máy chủ */
@@ -14,6 +17,10 @@ export interface ChestResult {
   error?: string;
   /** Chưa có hồ sơ gia đình nên không có tiền vàng */
   guest?: boolean;
+  /** "weekly" = Rương Tuần */
+  variant?: "daily" | "weekly";
+  /** Mốc chăm chỉ vừa chạm trong lần mở này */
+  milestones?: Milestone[];
 }
 
 const CHEERS: Record<number, string> = {
@@ -57,6 +64,7 @@ export const ChestOpenModal: React.FC<{
     setPhase("open");
     const coins = result.coins ?? 0;
     playChestCoinsSound(Math.max(1, coins), soundEnabled);
+    if (result.milestones?.length) window.setTimeout(() => playMilestoneFanfare(soundEnabled), 1400);
     if (!reducedMotion()) {
       const gold = ["#FBBF24", "#F59E0B", "#FDE68A", "#FFFFFF"];
       confetti({ particleCount: 60 + coins * 25, spread: 70 + coins * 8, origin: { y: 0.45 }, colors: gold });
@@ -69,7 +77,9 @@ export const ChestOpenModal: React.FC<{
 
   if (!result) return null;
   const coins = result.coins ?? 0;
-  const golden = coins >= 5;
+  const weekly = result.variant === "weekly";
+  const golden = coins >= 5 && !weekly;
+  const milestones = result.milestones ?? [];
 
   return (
     <div
@@ -97,15 +107,17 @@ export const ChestOpenModal: React.FC<{
         {phase === "shake" ? (
           <>
             <div className="animate-chest-shake mx-auto inline-block text-8xl" aria-hidden="true">
-              🧰
+              {weekly ? "💎" : "🧰"}
             </div>
-            <p className="mt-4 text-lg font-extrabold text-amber-700 dark:text-amber-300">Rương đang rung…</p>
+            <p className="mt-4 text-lg font-extrabold text-amber-700 dark:text-amber-300">
+              {weekly ? "Rương Tuần đang rung…" : "Rương đang rung…"}
+            </p>
             <p className="text-sm text-slate-500">Bên trong có gì nhỉ?</p>
           </>
         ) : (
           <>
             <div className="animate-chest-pop text-7xl" aria-hidden="true">
-              {result.error ? "🧰" : golden ? "👑" : "🎁"}
+              {result.error ? "🧰" : weekly ? "💎" : golden ? "👑" : "🎁"}
             </div>
             {result.guest ? (
               <>
@@ -134,12 +146,31 @@ export const ChestOpenModal: React.FC<{
                 >
                   +{coins} tiền vàng · +{result.xp} XP
                 </p>
-                <p className="mt-1 text-sm font-bold text-slate-600 dark:text-slate-300">{CHEERS[coins] ?? ""}</p>
+                <p className="mt-1 text-sm font-bold text-slate-600 dark:text-slate-300">
+                  {weekly ? "Rương Tuần! Em học đều cả tuần — giỏi quá!" : CHEERS[coins] ?? ""}
+                </p>
                 {typeof result.balance === "number" ? (
                   <p className="mt-2 text-xs font-semibold text-slate-500">Trong ví: {result.balance} 🪙</p>
                 ) : null}
               </>
             )}
+            {milestones.map((m) => (
+              <div
+                key={m.days}
+                className="animate-chest-pop mt-4 flex items-center gap-3 rounded-2xl border-2 border-violet-300 bg-violet-50 p-3 text-left dark:border-violet-700 dark:bg-violet-950/40"
+                style={{ animationDelay: "1.2s" }}
+              >
+                <StarFoxMascot mood="celebrating" size={64} outfit={m.outfit} className="!animate-none shrink-0" />
+                <div>
+                  <p className="text-sm font-extrabold text-violet-900 dark:text-violet-100">
+                    🏅 Mốc {m.days} ngày học: {m.titleVi}!
+                  </p>
+                  <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
+                    {result.guest ? "" : `+${m.coins} tiền vàng · `}Trang phục mới: {OUTFITS.find((o) => o.id === m.outfit)?.nameVi}
+                  </p>
+                </div>
+              </div>
+            ))}
             <div className="mt-5 flex justify-center gap-2">
               {!result.guest && onGoTreasure ? (
                 <button type="button" onClick={onGoTreasure} className="clay-btn-gold px-4 py-2 text-sm">

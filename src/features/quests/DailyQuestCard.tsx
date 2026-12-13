@@ -5,6 +5,7 @@ import { CheckCircle2, Gift, Snowflake, Sparkles, Volume2 } from "lucide-react";
 import type { LearnerProgress } from "@/types/app";
 import { speakEnglishText } from "@/lib/sound";
 import { getTodayIso } from "@/lib/storage";
+import { WEEKLY_COINS, WEEKLY_DAYS_NEEDED, WEEKLY_XP } from "@/lib/rewards";
 import {
   CHEST_XP,
   MAX_STREAK_FREEZES,
@@ -19,6 +20,9 @@ interface DailyQuestCardProps {
   progress: LearnerProgress;
   onOpenWordOfDay: () => void;
   onClaimChest: () => void;
+  /** Tiến độ Rương Tuần (chỉ khi có hồ sơ gia đình) */
+  weekly?: { days: number; claimed: boolean } | null;
+  onClaimWeekly?: () => void;
   onGoTo: (tab: "dictionary" | "flashcards" | "games") => void;
   learnerGrade?: number;
 }
@@ -27,6 +31,8 @@ export const DailyQuestCard: React.FC<DailyQuestCardProps> = ({
   progress,
   onOpenWordOfDay,
   onClaimChest,
+  weekly,
+  onClaimWeekly,
   onGoTo,
   learnerGrade,
 }) => {
@@ -123,6 +129,35 @@ export const DailyQuestCard: React.FC<DailyQuestCardProps> = ({
               ? `Mở Rương Kho Báu (1–5 🪙 · +${CHEST_XP} XP · 1 Băng Giữ Lửa)`
               : "Hoàn thành 3 nhiệm vụ để mở Rương Kho Báu"}
         </button>
+
+        {weekly ? (
+          <div className="mt-3 rounded-2xl border-2 border-violet-200 bg-violet-50/70 px-3 py-2.5 dark:border-violet-800/60 dark:bg-violet-950/30">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-extrabold text-violet-900 dark:text-violet-100">
+                💎 Rương Tuần: mở rương {WEEKLY_DAYS_NEEDED} ngày trong tuần
+              </span>
+              <span className="flex gap-1" aria-label={`${Math.min(weekly.days, WEEKLY_DAYS_NEEDED)} trên ${WEEKLY_DAYS_NEEDED} ngày`}>
+                {Array.from({ length: WEEKLY_DAYS_NEEDED }, (_, i) => (
+                  <span
+                    key={i}
+                    className={`h-3.5 w-3.5 rounded-full border-2 ${i < weekly.days ? "border-violet-500 bg-violet-500" : "border-violet-300 bg-white dark:bg-slate-900"}`}
+                  />
+                ))}
+              </span>
+            </div>
+            {weekly.claimed ? (
+              <p className="mt-1 text-xs font-bold text-violet-700 dark:text-violet-300">Đã mở Rương Tuần này. Tuần sau gặp lại!</p>
+            ) : weekly.days >= WEEKLY_DAYS_NEEDED ? (
+              <button type="button" onClick={onClaimWeekly} className="clay-btn-gold animate-pulse mt-2 w-full py-2 text-sm">
+                Mở Rương Tuần (+{WEEKLY_COINS} 🪙 · +{WEEKLY_XP} XP)
+              </button>
+            ) : (
+              <p className="mt-1 text-xs font-semibold text-violet-700 dark:text-violet-300">
+                Tuần này em đã có {weekly.days}/{WEEKLY_DAYS_NEEDED} ngày. Tuần mới bắt đầu từ thứ Hai.
+              </p>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {/* Từ của ngày */}

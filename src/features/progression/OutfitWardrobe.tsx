@@ -47,7 +47,7 @@ export const OutfitWardrobe: React.FC<OutfitWardrobeProps> = ({
             👗 Tủ Đồ Cáo Sao
           </h3>
           <p className="text-xs text-slate-600 dark:text-slate-300">
-            Lên Level để mở khoá trang phục mới cho Cáo Sao!
+            Lên Level hoặc mở Rương Kho Báu đủ ngày để mở khoá trang phục mới cho Cáo Sao!
           </p>
         </div>
         <button
@@ -77,7 +77,7 @@ export const OutfitWardrobe: React.FC<OutfitWardrobeProps> = ({
 
         <div className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4">
           {OUTFITS.map((o) => {
-            const unlocked = isOutfitUnlocked(o.id, levelInfo.level);
+            const unlocked = isOutfitUnlocked(o.id, levelInfo.level, progress.chestDays ?? 0);
             const equipped = progress.outfit === o.id;
             return (
               <button

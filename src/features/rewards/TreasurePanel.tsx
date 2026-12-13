@@ -3,7 +3,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Loader2, Pin, PinOff, RefreshCw } from "lucide-react";
 import { familyApi, type FamilySession } from "@/lib/familyClient";
-import { CHEST_ODDS, type CoinEntry, type Redemption, type ShopItem } from "@/lib/rewards";
+import { StarFoxMascot } from "@/components/StarFoxMascot";
+import { OUTFITS } from "@/components/outfits";
+import { CHEST_ODDS, MILESTONES, WEEKLY_COINS, WEEKLY_DAYS_NEEDED, type CoinEntry, type Redemption, type ShopItem } from "@/lib/rewards";
 import { playUiTone } from "@/lib/sound";
 
 interface WalletState {
@@ -16,6 +18,10 @@ interface WalletState {
   redemptions: Redemption[];
   goal: string | null;
   hasParentPin: boolean;
+  chestDays: number;
+  milestonesClaimed: number[];
+  weekDays: number;
+  weeklyClaimed: boolean;
 }
 
 const STATUS: Record<Redemption["status"], { label: string; cls: string }> = {
@@ -163,6 +169,42 @@ export const TreasurePanel: React.FC<{
         </div>
       </div>
 
+      {/* Mốc chăm chỉ */}
+      <div className="clay-card p-5 sm:p-6">
+        <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">🏅 Mốc chăm chỉ</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Em đã mở Rương Kho Báu <strong>{state.chestDays} ngày</strong>. Ngày học được cộng dồn mãi mãi, lỡ nghỉ
+          cũng không bị mất! Rương Tuần tuần này: {Math.min(state.weekDays, WEEKLY_DAYS_NEEDED)}/{WEEKLY_DAYS_NEEDED} ngày
+          {state.weeklyClaimed ? " (đã mở)" : ` (+${WEEKLY_COINS} 🪙)`}.
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {MILESTONES.map((m) => {
+            const done = state.chestDays >= m.days;
+            const pct = Math.min(100, Math.round((state.chestDays / m.days) * 100));
+            return (
+              <div
+                key={m.days}
+                className={`flex flex-col items-center rounded-3xl border-2 p-3 text-center ${done ? "border-violet-300 bg-violet-50 dark:border-violet-700 dark:bg-violet-950/30" : "border-slate-200 bg-white/60 dark:border-slate-700 dark:bg-slate-900/30"}`}
+              >
+                <div className={done ? "" : "opacity-40 grayscale"}>
+                  <StarFoxMascot mood={done ? "celebrating" : "happy"} size={64} outfit={m.outfit} className="!animate-none" />
+                </div>
+                <p className="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">{m.days} ngày</p>
+                <p className="text-[11px] font-bold text-slate-500">{OUTFITS.find((o) => o.id === m.outfit)?.nameVi}</p>
+                <p className="text-xs font-extrabold text-amber-600 dark:text-amber-300">+{m.coins} 🪙</p>
+                {done ? (
+                  <span className="mt-1 text-[11px] font-extrabold text-violet-700 dark:text-violet-300">Đã đạt ✓</span>
+                ) : (
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                    <div className="h-full rounded-full bg-violet-400" style={{ width: `${pct}%` }} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {message ? (
         <p
           role="status"
@@ -271,7 +313,8 @@ export const TreasurePanel: React.FC<{
               {[...state.entries].reverse().map((e) => (
                 <li key={e.at} className="flex justify-between gap-2 text-slate-700 dark:text-slate-200">
                   <span>
-                    {shortDate(e.date)} · {e.kind === "chest" ? "Rương Kho Báu" : e.note || "Bố mẹ thưởng"}
+                    {shortDate(e.date)} ·{" "}
+                    {e.kind === "chest" ? "Rương Kho Báu" : e.kind === "bonus" ? e.note || "Bố mẹ thưởng" : e.note || "Thưởng"}
                   </span>
                   <span className={`font-extrabold ${e.coins >= 0 ? "text-amber-600 dark:text-amber-300" : "text-rose-600"}`}>
                     {e.coins > 0 ? "+" : ""}

@@ -84,7 +84,15 @@ import { FamilyGate } from "@/features/family/FamilyGate";
 import { LeaderboardPanel } from "@/features/family/LeaderboardPanel";
 import { ParentPanel } from "@/features/family/ParentPanel";
 import { StudyTimeGuard } from "@/features/wellbeing/StudyTimeGuard";
-import { defaultLimits, type StudyLimits } from "@/lib/rewards";
+import { MILESTONES, WEEKLY_XP, defaultLimits, type Milestone, type StudyLimits } from "@/lib/rewards";
+
+interface RhythmInfo {
+  chestDays: number;
+  milestonesClaimed: number[];
+  weekDays: number;
+  weeklyClaimed: boolean;
+}
+import { WalletChip } from "@/features/rewards/WalletChip";
 import { TreasurePanel } from "@/features/rewards/TreasurePanel";
 import { ChestOpenModal, type ChestResult } from "@/features/rewards/ChestOpenModal";
 import {
@@ -724,20 +732,33 @@ export default function HomePage(): React.JSX.Element {
 
   const [studyLimits, setStudyLimits] = useState<StudyLimits>(() => defaultLimits());
   const [hasParentPin, setHasParentPin] = useState(false);
+  // Rương Tuần + Mốc chăm chỉ (từ máy chủ)
+  const [rhythm, setRhythm] = useState<RhythmInfo | null>(null);
+
+  const applyRhythm = useCallback((info: RhythmInfo) => {
+    setRhythm(info);
+    setProgress((prev) => {
+      if ((prev.chestDays ?? 0) >= info.chestDays) return prev;
+      const updated = { ...prev, chestDays: info.chestDays };
+      saveProgress(updated);
+      return updated;
+    });
+  }, []);
 
   const refreshWallet = useCallback(() => {
     setStudyLimits(defaultLimits(session?.member.grade));
     if (!session) return;
-    familyApi<{ balance: number; limits: StudyLimits; hasParentPin: boolean }>("walletState", {
+    familyApi<{ balance: number; limits: StudyLimits; hasParentPin: boolean } & RhythmInfo>("walletState", {
       token: session.token,
     })
       .then((res) => {
         setCoinBalance(res.balance);
         setStudyLimits(res.limits);
         setHasParentPin(res.hasParentPin);
+        applyRhythm(res);
       })
       .catch(() => undefined);
-  }, [session]);
+  }, [session, applyRhythm]);
 
   const handleStudyMinutes = useCallback((date: string, minutes: number) => {
     setProgress((prev) => {
@@ -763,12 +784,13 @@ export default function HomePage(): React.JSX.Element {
   const handleClaimChest = useCallback(() => {
     const dq = ensureToday(progress.dailyQuest);
     if (!isAllQuestsDone(dq) || dq.chestClaimed || chestBusyRef.current) return;
-    const markClaimed = () => {
+    const markClaimed = (serverChestDays?: number) => {
       setProgress((prev) => {
         const updated: LearnerProgress = {
           ...prev,
           dailyQuest: { ...ensureToday(prev.dailyQuest), chestClaimed: true },
           streakFreezes: Math.min(MAX_STREAK_FREEZES, prev.streakFreezes + 1),
+          chestDays: Math.max(serverChestDays ?? 0, (prev.chestDays ?? 0) + 1),
         };
         saveProgress(updated);
         return updated;
@@ -776,18 +798,23 @@ export default function HomePage(): React.JSX.Element {
       awardXp(CHEST_XP, "Mở Rương Kho Báu hằng ngày");
     };
     if (!session) {
-      setChestResult({ coins: null, xp: CHEST_XP, guest: true });
+      // Học thử: không có tiền vàng nhưng vẫn mở trang phục theo Mốc chăm chỉ
+      const before = progressRef.current.chestDays ?? 0;
+      const reached = MILESTONES.filter((m) => before < m.days && before + 1 >= m.days);
+      setChestResult({ coins: null, xp: CHEST_XP, guest: true, milestones: reached });
       markClaimed();
       return;
     }
     // Máy chủ quyết định số tiền vàng; chỉ đánh dấu đã mở khi máy chủ trả lời
     chestBusyRef.current = true;
     setChestResult({ coins: null, xp: CHEST_XP });
-    familyApi<{ coins: number; balance: number }>("openChest", { token: session.token })
+    familyApi<{ coins: number; balance: number; milestones?: Milestone[] } & RhythmInfo>("openChest", {
+      token: session.token,
+    })
       .then((res) => {
-        setChestResult({ coins: res.coins, balance: res.balance, xp: CHEST_XP });
-        setCoinBalance(res.balance);
-        markClaimed();
+        setChestResult({ coins: res.coins, balance: res.balance, xp: CHEST_XP, milestones: res.milestones });
+        markClaimed(res.chestDays);
+        if (typeof res.weekDays === "number") applyRhythm(res);
       })
       .catch((e: unknown) => {
         setChestResult({
@@ -799,7 +826,26 @@ export default function HomePage(): React.JSX.Element {
       .finally(() => {
         chestBusyRef.current = false;
       });
-  }, [awardXp, progress.dailyQuest, session]);
+  }, [applyRhythm, awardXp, progress.dailyQuest, session]);
+
+  const handleClaimWeekly = useCallback(() => {
+    if (!session || chestBusyRef.current) return;
+    chestBusyRef.current = true;
+    setChestResult({ coins: null, xp: WEEKLY_XP, variant: "weekly" });
+    familyApi<{ coins: number; balance: number } & RhythmInfo>("openWeeklyChest", { token: session.token })
+      .then((res) => {
+        setChestResult({ coins: res.coins, balance: res.balance, xp: WEEKLY_XP, variant: "weekly" });
+        applyRhythm(res);
+        awardXp(WEEKLY_XP, "Mở Rương Tuần");
+      })
+      .catch((e: unknown) => {
+        setChestResult({ coins: null, xp: 0, variant: "weekly", error: (e as Error).message });
+        refreshWallet();
+      })
+      .finally(() => {
+        chestBusyRef.current = false;
+      });
+  }, [applyRhythm, awardXp, refreshWallet, session]);
 
   const handleOpenWordOfDay = useCallback(() => {
     const word = getWordOfDay(undefined, session?.member.grade);
@@ -857,12 +903,11 @@ export default function HomePage(): React.JSX.Element {
       id: "treasure",
       label: "Kho Báu",
       icon: Coins,
-      badge: coinBalance !== null && coinBalance > 0 ? coinBalance : undefined,
     },
     { id: "family", label: "Thi Đấu", icon: Trophy },
   ];
 
-  const equippedOutfit = isOutfitUnlocked(progress.outfit, levelInfo.level)
+  const equippedOutfit = isOutfitUnlocked(progress.outfit, levelInfo.level, progress.chestDays ?? 0)
     ? progress.outfit
     : "captain";
 
@@ -934,6 +979,14 @@ export default function HomePage(): React.JSX.Element {
               <Flame className="h-4 w-4 fill-orange-500 text-orange-500" />
               <span>{progress.streakDays} ngày</span>
             </div>
+
+            {session && coinBalance !== null ? (
+              <WalletChip
+                balance={coinBalance}
+                soundEnabled={progress.soundEnabled}
+                onClick={() => setActiveTab("treasure")}
+              />
+            ) : null}
 
             {/* Cấp độ 1..100 & Thanh tiến trình XP */}
             <button
@@ -1066,6 +1119,8 @@ export default function HomePage(): React.JSX.Element {
             progress={progress}
             onOpenWordOfDay={handleOpenWordOfDay}
             onClaimChest={handleClaimChest}
+            weekly={session && rhythm ? { days: rhythm.weekDays, claimed: rhythm.weeklyClaimed } : null}
+            onClaimWeekly={handleClaimWeekly}
             onGoTo={(tab) => setActiveTab(tab)}
             learnerGrade={session?.member.grade}
           />
@@ -1276,10 +1331,15 @@ export default function HomePage(): React.JSX.Element {
       <ChestOpenModal
         result={chestResult}
         soundEnabled={progress.soundEnabled}
-        onClose={() => setChestResult(null)}
+        onClose={() => {
+          // Đóng rương xong tiền vàng mới "bay" vào ví trên đầu trang
+          if (typeof chestResult?.balance === "number") setCoinBalance(chestResult.balance);
+          setChestResult(null);
+        }}
         onGoTreasure={
           session
             ? () => {
+                if (typeof chestResult?.balance === "number") setCoinBalance(chestResult.balance);
                 setChestResult(null);
                 setActiveTab("treasure");
               }

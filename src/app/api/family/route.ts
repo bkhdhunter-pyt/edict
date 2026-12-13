@@ -29,6 +29,12 @@ import {
   MAX_REDEMPTIONS,
   MAX_SHOP_ITEMS,
   MAX_WALLET_ENTRIES,
+  MILESTONES,
+  WEEKLY_COINS,
+  WEEKLY_DAYS_NEEDED,
+  chestDayCount,
+  chestDaysThisWeek,
+  weekStartOf,
   cleanLimits,
   defaultLimits,
   emptyFamilyRewards,
@@ -193,6 +199,16 @@ async function loadWallet(kv: NonNullable<ReturnType<typeof getKv>>, code: strin
 
 function walletBalance(wallet: Wallet, rewards: FamilyRewards, memberId: string): number {
   return Math.max(0, wallet.earned - spentCoins(rewards.redemptions, memberId));
+}
+
+/** Tiến độ Rương Tuần + Mốc chăm chỉ để hiện cho bé */
+function rhythmInfo(wallet: Wallet, today: string) {
+  return {
+    chestDays: chestDayCount(wallet),
+    milestonesClaimed: wallet.milestones ?? [],
+    weekDays: chestDaysThisWeek(wallet.entries, today),
+    weeklyClaimed: (wallet.weeklyClaimed ?? []).includes(weekStartOf(today)),
+  };
 }
 
 function cleanShopItems(raw: unknown): ShopItem[] | null {
@@ -549,6 +565,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         limits: rewards.limits[me.id] ?? defaultLimits(me.grade),
         goal: rewards.goals[me.id] ?? null,
         hasParentPin: Boolean(rewards.parentPinHash),
+        ...rhythmInfo(wallet, today),
       });
     }
 
@@ -567,14 +584,52 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       }
       const recent = wallet.entries.filter((e) => e.kind === "chest").map((e) => e.coins);
       const coins = rollChestCoins(`${session.code}:${session.memberId}:${today}`, recent);
-      wallet.entries.push({ date: today, coins, kind: "chest", at: Date.now() });
-      wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
+      const now = Date.now();
+      wallet.chestDays = chestDayCount(wallet) + 1;
+      wallet.entries.push({ date: today, coins, kind: "chest", at: now });
       wallet.earned += coins;
+      // Chạm mốc chăm chỉ: thưởng thêm ngay trong lần mở rương này
+      const claimed = new Set(wallet.milestones ?? []);
+      const reached = MILESTONES.filter((m) => wallet.chestDays! >= m.days && !claimed.has(m.days));
+      for (const m of reached) {
+        claimed.add(m.days);
+        wallet.entries.push({ date: today, coins: m.coins, kind: "milestone", note: `Mốc ${m.days} ngày học`, at: now + m.days });
+        wallet.earned += m.coins;
+      }
+      wallet.milestones = [...claimed].sort((a, b) => a - b);
+      wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
       await kv.set(walletKey(session.code, session.memberId), wallet);
       return NextResponse.json({
         coins,
         already: false,
         balance: walletBalance(wallet, rewards, session.memberId),
+        milestones: reached,
+        ...rhythmInfo(wallet, today),
+      });
+    }
+
+    /* Rương Tuần: đủ 5 ngày mở rương trong tuần thì được mở 1 lần */
+    if (action === "openWeeklyChest") {
+      const today = todayVn();
+      const week = weekStartOf(today);
+      const wallet = await loadWallet(kv, session.code, session.memberId);
+      const rewards = await loadRewards(kv, session.code);
+      if ((wallet.weeklyClaimed ?? []).includes(week)) {
+        return bad("Tuần này em đã mở Rương Tuần rồi, tuần sau gặp lại nhé!", 409);
+      }
+      const days = chestDaysThisWeek(wallet.entries, today);
+      if (days < WEEKLY_DAYS_NEEDED) {
+        return bad(`Em cần mở rương ngày ${WEEKLY_DAYS_NEEDED} ngày trong tuần (mới được ${days} ngày).`, 409);
+      }
+      wallet.weeklyClaimed = [...(wallet.weeklyClaimed ?? []), week].slice(-60);
+      wallet.entries.push({ date: today, coins: WEEKLY_COINS, kind: "weekly", note: "Rương Tuần", at: Date.now() });
+      wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
+      wallet.earned += WEEKLY_COINS;
+      await kv.set(walletKey(session.code, session.memberId), wallet);
+      return NextResponse.json({
+        coins: WEEKLY_COINS,
+        balance: walletBalance(wallet, rewards, session.memberId),
+        ...rhythmInfo(wallet, today),
       });
     }
 

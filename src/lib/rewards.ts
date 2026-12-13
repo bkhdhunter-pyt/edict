@@ -57,7 +57,7 @@ export interface CoinEntry {
   /** Ngày nhận (YYYY-MM-DD) */
   date: string;
   coins: number;
-  kind: "chest" | "bonus";
+  kind: "chest" | "bonus" | "weekly" | "milestone";
   /** Ghi chú của bố mẹ khi thưởng thêm / điều chỉnh */
   note?: string;
   at: number;
@@ -66,11 +66,58 @@ export interface CoinEntry {
 export interface Wallet {
   /** Tổng tiền vàng đã nhận từ trước tới nay (kể cả các mục đã bị cắt khỏi lịch sử) */
   earned: number;
+  /** Tổng số ngày đã mở Rương Kho Báu (ngày học chăm) */
+  chestDays?: number;
+  /** Các mốc chăm chỉ đã nhận thưởng */
+  milestones?: number[];
+  /** Các tuần (thứ Hai đầu tuần) đã mở Rương Tuần */
+  weeklyClaimed?: string[];
   /** Lịch sử gần nhất (mới nhất ở cuối) */
   entries: CoinEntry[];
 }
 
 export const MAX_WALLET_ENTRIES = 200;
+
+/* ---------- Rương Tuần & Mốc chăm chỉ ---------- */
+
+/** Mở rương ngày đủ 5 ngày trong một tuần (thứ Hai – Chủ nhật) thì được mở Rương Tuần */
+export const WEEKLY_DAYS_NEEDED = 5;
+export const WEEKLY_COINS = 5;
+export const WEEKLY_XP = 100;
+
+export interface Milestone {
+  days: number;
+  coins: number;
+  /** Trang phục Cáo Sao được tặng */
+  outfit: string;
+  titleVi: string;
+}
+
+/** Mốc tích luỹ (không bao giờ mất): tổng số ngày đã mở rương */
+export const MILESTONES: Milestone[] = [
+  { days: 7, coins: 10, outfit: "flower", titleVi: "Một tuần chăm ngoan" },
+  { days: 30, coins: 30, outfit: "flame", titleVi: "Một tháng bền bỉ" },
+  { days: 100, coins: 80, outfit: "golden", titleVi: "Trăm ngày kiên trì" },
+  { days: 365, coins: 200, outfit: "halo", titleVi: "Một năm huyền thoại" },
+];
+
+/** Thứ Hai đầu tuần của một ngày YYYY-MM-DD */
+export function weekStartOf(dateIso: string): string {
+  const d = new Date(`${dateIso}T00:00:00Z`);
+  const dow = (d.getUTCDay() + 6) % 7; // thứ Hai = 0
+  return new Date(d.getTime() - dow * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Số ngày khác nhau đã mở rương trong tuần chứa `today` */
+export function chestDaysThisWeek(entries: CoinEntry[], today: string): number {
+  const week = weekStartOf(today);
+  return new Set(entries.filter((e) => e.kind === "chest" && weekStartOf(e.date) === week).map((e) => e.date)).size;
+}
+
+/** Số ngày đã mở rương (ví cũ chưa có bộ đếm thì đếm từ lịch sử) */
+export function chestDayCount(wallet: Wallet): number {
+  return wallet.chestDays ?? wallet.entries.filter((e) => e.kind === "chest").length;
+}
 
 export function emptyWallet(): Wallet {
   return { earned: 0, entries: [] };

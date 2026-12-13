@@ -222,6 +222,14 @@ h4,
 .animate-gold-glow {
   animation: goldGlow 1.6s ease-in-out infinite;
 }
+@keyframes coinRise {
+  0% { transform: translateY(8px); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-18px); opacity: 0; }
+}
+.animate-coin-rise {
+  animation: coinRise 2s ease-out both;
+}
 @keyframes breathe {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.12); }
@@ -234,6 +242,7 @@ h4,
   .animate-chest-pop,
   .animate-coin-fly,
   .animate-gold-glow,
+  .animate-coin-rise,
   .animate-breathe {
     animation: none;
   }

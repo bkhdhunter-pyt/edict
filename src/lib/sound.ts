@@ -34,63 +34,33 @@ export function playVictoryLevelUpSound(enabled = true): void {
 }
 
 /**
- * Âm báo nhẹ nhàng bằng Web Audio API khi cộng XP, lật thẻ, chọn đáp án đúng/sai
+ * Âm báo nhẹ nhàng bằng Web Audio API khi cộng XP, lật thẻ, chọn đáp án đúng/sai.
+ * Đúng: tiếng chuông "ding-ding" trong trẻo; sai: tiếng "bộp" trầm, mềm, không chói tai.
  */
 export function playUiTone(
   type: "xp" | "correct" | "wrong" | "flip",
   enabled = true
 ): void {
   if (!enabled || typeof window === "undefined") return;
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return;
-
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    const now = ctx.currentTime;
-    if (type === "correct") {
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(523.25, now); // C5
-      osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
-      osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
-      gain.gain.setValueAtTime(0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-      osc.start(now);
-      osc.stop(now + 0.35);
-    } else if (type === "wrong") {
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(240, now);
-      osc.frequency.linearRampToValueAtTime(170, now + 0.22);
-      gain.gain.setValueAtTime(0.09, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-      osc.start(now);
-      osc.stop(now + 0.25);
-    } else if (type === "flip") {
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(420, now);
-      osc.frequency.exponentialRampToValueAtTime(600, now + 0.07);
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.start(now);
-      osc.stop(now + 0.09);
-    } else {
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(587.33, now);
-      osc.frequency.setValueAtTime(880, now + 0.07);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-      osc.start(now);
-      osc.stop(now + 0.21);
-    }
-  } catch {
-    // Bỏ qua nếu Web Audio không khả dụng
+  if (type === "correct") {
+    playSequence([
+      { f: 880, t: 0, d: 0.18, v: 0.09, type: "sine" },
+      { f: 1760, t: 0, d: 0.12, v: 0.025, type: "sine" },
+      { f: 1318.5, t: 0.09, d: 0.3, v: 0.1, type: "sine" },
+      { f: 2637, t: 0.09, d: 0.18, v: 0.025, type: "sine" },
+    ]);
+  } else if (type === "wrong") {
+    playSequence([
+      { f: 220, t: 0, d: 0.16, v: 0.12, type: "triangle", to: 150 },
+      { f: 165, t: 0.12, d: 0.2, v: 0.08, type: "triangle", to: 120 },
+    ]);
+  } else if (type === "flip") {
+    playSequence([{ f: 420, t: 0, d: 0.08, v: 0.06, type: "sine", to: 640 }]);
+  } else {
+    playSequence([
+      { f: 1046.5, t: 0, d: 0.12, v: 0.06, type: "sine" },
+      { f: 1568, t: 0.06, d: 0.18, v: 0.06, type: "sine" },
+    ]);
   }
 }
 
@@ -124,7 +94,15 @@ export function speakEnglishText(
   window.speechSynthesis.speak(utterance);
 }
 
-type ToneStep = { f: number; t: number; d: number; v?: number; type?: OscillatorType };
+type ToneStep = {
+  f: number;
+  t: number;
+  d: number;
+  v?: number;
+  type?: OscillatorType;
+  /** Trượt cao độ tới tần số này */
+  to?: number;
+};
 
 /** Phát một chuỗi nốt ngắn (dùng chung cho rương, chuông nghỉ) */
 function playSequence(steps: ToneStep[]): void {
@@ -141,6 +119,7 @@ function playSequence(steps: ToneStep[]): void {
       const gain = ctx.createGain();
       osc.type = s.type ?? "triangle";
       osc.frequency.setValueAtTime(s.f, start + s.t);
+      if (s.to) osc.frequency.exponentialRampToValueAtTime(s.to, start + s.t + s.d);
       gain.gain.setValueAtTime(s.v ?? 0.1, start + s.t);
       gain.gain.exponentialRampToValueAtTime(0.001, start + s.t + s.d);
       osc.connect(gain);
@@ -188,5 +167,42 @@ export function playBreakChime(enabled = true): void {
   if (!enabled || typeof window === "undefined") return;
   playSequence(
     [784, 659.25, 523.25, 659.25].map((f, i) => ({ f, t: i * 0.35, d: 1.1, v: 0.07, type: "sine" as const }))
+  );
+}
+
+/** Chuỗi câu đúng liên tiếp: càng dài càng nhiều nốt (3, 5, 7...) */
+export function playComboSound(streak: number, enabled = true): void {
+  if (!enabled || typeof window === "undefined") return;
+  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568];
+  const n = Math.min(notes.length, 2 + Math.floor(streak / 2));
+  playSequence(notes.slice(0, n).map((f, i) => ({ f, t: i * 0.07, d: 0.22, v: 0.08, type: "triangle" as const })));
+}
+
+/** Tiếng đồng xu rơi vào ví */
+export function playCoinSound(enabled = true): void {
+  if (!enabled || typeof window === "undefined") return;
+  playSequence([
+    { f: 1975.5, t: 0, d: 0.08, v: 0.07, type: "square" },
+    { f: 2637, t: 0.07, d: 0.3, v: 0.06, type: "square" },
+  ]);
+}
+
+/** Hồi kèn ngắn khi chạm Mốc chăm chỉ */
+export function playMilestoneFanfare(enabled = true): void {
+  if (!enabled || typeof window === "undefined") return;
+  const seq: Array<[number, number, number]> = [
+    [523.25, 0, 0.14],
+    [523.25, 0.16, 0.14],
+    [523.25, 0.32, 0.14],
+    [659.25, 0.48, 0.4],
+    [587.33, 0.9, 0.14],
+    [659.25, 1.06, 0.14],
+    [783.99, 1.22, 0.6],
+  ];
+  playSequence(
+    seq.flatMap(([f, t, d]) => [
+      { f, t, d, v: 0.09, type: "triangle" as const },
+      { f: f * 2, t, d, v: 0.03, type: "sine" as const },
+    ])
   );
 }
