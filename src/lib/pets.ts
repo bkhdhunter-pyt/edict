@@ -4,6 +4,7 @@
  */
 import { HATCH_WEIGHTS, PET_LINES, type PetElement, type PetLine, type PetRarity } from "@/data/companions";
 import type { LearnerProgress } from "@/types/app";
+import type { RobotCare } from "@/lib/robotCare";
 
 export interface PetEgg {
   id: string;
@@ -54,6 +55,8 @@ export interface PetState {
   activeId?: string;
   crystals: Partial<Record<PetElement, number>>;
   challenge?: PetChallenge;
+  /** Bảo dưỡng rô-bốt hệ Kim theo mã bạn đồng hành */
+  robotCare?: Record<string, RobotCare>;
 }
 
 export const FIRST_EGG_DAYS = 10;

@@ -226,3 +226,9 @@ Lớp 3–5 đọc 3 câu đơn giản; lớp 6–9 đọc đoạn 5–6 câu, c
 - **Chủ nhật — Cả nhà cùng chơi**: 2–4 người chơi chung một máy, lần lượt trả lời 10 câu ôn tập tuần. Đúng ngay +2 điểm, đúng lần hai +1 điểm, cộng thành điểm chung của cả nhà (không xếp hạng). Có nút đọc lại bài khi bí. Chơi xong cũng tính là đã ôn tập tuần.
 - **Lời khen cụ thể của bạn đồng hành**: "Em đã sửa đúng 4 lỗi cũ — trí nhớ siêu đỉnh!", "Điểm tuyệt đối 100%…", "Em đã vượt điểm cũ: 60% → 85%".
 
+
+## Bạn Đồng Hành theo "Bách khoa 36 Thú Cưng & Mini Robot" (12/2026)
+
+- **Tranh vẽ thật cho cả 108 hình thái**: cắt từ 10 bảng tiến hoá trong tài liệu, tách nền trong suốt, lưu ở `public/pets/{mã}-{cấp}.webp` (bản 320px) và `-s.webp` (128px cho ô nhỏ). Hiệu ứng cảm xúc, hào quang thế thủ, tuyệt chiêu và bóng đen "chưa gặp" vẫn giữ.
+- **Hồ sơ đủ thông tin cho 36 loài**: hình dáng từng cấp, kỹ năng phiêu lưu, vai trò của cả hệ, và truyền thuyết của Bộ Tứ Linh Thú Siêu Hiếm (Phượng Hoàng Lửa, Hươu Thiên Hà, Tiên Đom Đóm, Nghê Thần Hộ Vệ).
+- **Bảo dưỡng rô-bốt hệ Kim**: mỗi ngày lau gỉ, đánh bóng, sạc pin và giải một câu đố logic (dãy số, màu tiếng Anh, số đếm tiếng Anh, hình). Xong một buổi được +2 năng lượng; cứ 3 buổi thêm 1 Bánh Răng Bạc. Đáp án chỉ nằm ở máy chủ.

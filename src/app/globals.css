@@ -288,6 +288,7 @@ h4,
 .pet-aura { animation: petAuraPulse 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
 .pet-attack-fx { animation: petFxFly 0.7s ease-out 2 both; transform-box: fill-box; transform-origin: center; }
 .pet-orbit { animation: petOrbit 1.2s linear infinite; transform-box: fill-box; transform-origin: center; }
+.pet-mark { animation: petMarkPop 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .pet-glow { animation: petGlow 1.6s ease-in-out infinite; }
 .pet-wiggle { animation: petWiggle 0.5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
 @keyframes petGlow { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
@@ -311,6 +312,7 @@ h4,
 @keyframes petAuraPulse { 0%, 100% { opacity: 0.55; transform: scaleY(1); } 50% { opacity: 1; transform: scaleY(1.15); } }
 @keyframes petFxFly { 0% { opacity: 0; transform: translateX(-30px) scale(0.3); } 40% { opacity: 1; transform: translateX(0) scale(1.15); } 100% { opacity: 0; transform: translateX(14px) scale(1.4); } }
 @keyframes petOrbit { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@keyframes petMarkPop { 0%, 100% { transform: translateY(0) scale(1); opacity: 1; } 50% { transform: translateY(-3px) scale(1.12); opacity: 0.85; } }
 @keyframes petWobble { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-8deg); } 40% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
 @keyframes petEvolveGlow {
   0% { filter: brightness(1); transform: scale(1); }
@@ -352,6 +354,7 @@ h4,
   .pet-aura,
   .pet-attack-fx,
   .pet-orbit,
+  .pet-mark,
   .pet-glow,
   .pet-wiggle,
   .pet-blink,

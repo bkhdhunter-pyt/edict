@@ -72,6 +72,17 @@ import {
   type ChallengeMetrics,
   type PetState,
 } from "@/lib/pets";
+import {
+  CARE_STEPS,
+  GEAR_EVERY,
+  ROBOT_CARE_ENERGY,
+  careDone,
+  careForToday,
+  dailyPuzzle,
+  publicPuzzle,
+  puzzleSeed,
+  type CareStep,
+} from "@/lib/robotCare";
 import { visitorFor } from "@/data/visitors";
 import { dustMultiplier } from "@/data/specialDays";
 import { ELEMENT_INFO, findPetLine, type PetElement } from "@/data/companions";
@@ -277,7 +288,14 @@ function activeElement(wallet: Wallet): PetElement | null {
 
 function petView(wallet: Wallet) {
   const pets = petsOf(wallet);
-  return { pets, studyDays: chestDayCount(wallet), stardust: wallet.stardust ?? 0 };
+  const today = todayVn();
+  // Buổi bảo dưỡng hôm nay và câu đố (không kèm đáp án) của từng bạn rô-bốt hệ Kim
+  const robots: Record<string, { care: ReturnType<typeof careForToday>; puzzle: ReturnType<typeof publicPuzzle> }> = {};
+  for (const c of pets.companions) {
+    if (findPetLine(c.line)?.element !== "metal") continue;
+    robots[c.id] = { care: careForToday(pets.robotCare?.[c.id], today), puzzle: publicPuzzle(dailyPuzzle(puzzleSeed(c.id, today))) };
+  }
+  return { pets, robots, studyDays: chestDayCount(wallet), stardust: wallet.stardust ?? 0 };
 }
 
 /** Tiến độ Rương Tuần + Mốc chăm chỉ để hiện cho bé */
@@ -952,6 +970,35 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         target.stage = (target.stage + 1) as 1 | 2;
         target.energy = 0;
         return save({ evolved: target });
+      }
+
+      if (action === "petRobotCare" || action === "petRobotPuzzle") {
+        if (!target) return bad("Không tìm thấy bạn đồng hành.", 404);
+        if (findPetLine(target.line)?.element !== "metal") return bad("Chỉ các bạn rô-bốt hệ Kim mới cần bảo dưỡng.");
+        const today = todayVn();
+        const care = careForToday(pets.robotCare?.[target.id], today);
+        if (careDone(care)) return bad("Hôm nay bạn rô-bốt đã được bảo dưỡng xong rồi. Mai gặp lại nhé!");
+        let correct: boolean | undefined;
+        if (action === "petRobotCare") {
+          const step = String(body.step ?? "") as CareStep;
+          if (!CARE_STEPS.some((s) => s.id === step)) return bad("Bước bảo dưỡng không hợp lệ.");
+          if (!care.steps.includes(step)) care.steps.push(step);
+        } else {
+          const choice = Number(body.choice);
+          correct = choice === dailyPuzzle(puzzleSeed(target.id, today)).answer;
+          if (correct) care.solved = true;
+        }
+        let reward: { energy: number; gear: boolean } | undefined;
+        if (careDone(care)) {
+          care.sessions += 1;
+          const before = target.energy;
+          target.energy = Math.min(energyCap(target.stage), target.energy + ROBOT_CARE_ENERGY);
+          const gear = care.sessions % GEAR_EVERY === 0;
+          if (gear) pets.crystals.metal = (pets.crystals.metal ?? 0) + 1;
+          reward = { energy: target.energy - before, gear };
+        }
+        pets.robotCare = { ...(pets.robotCare ?? {}), [target.id]: care };
+        return save({ correct, reward });
       }
 
       if (action === "petBuyCrystal") {

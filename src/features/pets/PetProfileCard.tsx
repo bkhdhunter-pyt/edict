@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Volume2, X } from "lucide-react";
 import {
   ELEMENT_INFO,
+  ELEMENT_ROLE_VI,
+  METAL_CARE_VI,
   RARITY_VI,
   STAGE_VI,
   STAT_VI,
@@ -133,17 +135,34 @@ export const PetProfileCard: React.FC<{
               ) : null}
             </p>
 
-            {prof.persona ? (
-              <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                <p className="text-xs font-extrabold text-slate-600 dark:text-slate-300">🌟 {prof.persona.titleVi}</p>
-                <p className="text-slate-700 dark:text-slate-200">
-                  <span className="font-bold">Tính cách: </span>
-                  {prof.persona.traitVi}
-                </p>
-                <p className="mt-1 text-slate-700 dark:text-slate-200">
-                  <span className="font-bold">Dạng {line.stages[stage][0]}: </span>
-                  {prof.persona.stagesVi[stage]}
-                </p>
+            {prof.legendVi ? (
+              <p className="rounded-2xl bg-gradient-to-r from-amber-100 to-fuchsia-100 p-3 font-semibold text-amber-950">
+                👑 Bộ Tứ Linh Thú Siêu Hiếm — {prof.legendVi}
+              </p>
+            ) : null}
+
+            <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/60">
+              {prof.persona ? (
+                <>
+                  <p className="text-xs font-extrabold text-slate-600 dark:text-slate-300">🌟 {prof.persona.titleVi}</p>
+                  <p className="text-slate-700 dark:text-slate-200">
+                    <span className="font-bold">Tính cách: </span>
+                    {prof.persona.traitVi}
+                  </p>
+                </>
+              ) : null}
+              <p className={`${prof.persona ? "mt-1 " : ""}text-slate-700 dark:text-slate-200`}>
+                <span className="font-bold">Cấp {stage + 1} · {line.stages[stage][0]}: </span>
+                {prof.looksVi[stage] || prof.persona?.stagesVi[stage]}
+              </p>
+            </div>
+
+            {prof.skillVi ? (
+              <div className="rounded-2xl bg-amber-50 p-3 dark:bg-amber-950/30">
+                <p className="text-xs font-extrabold text-amber-800 dark:text-amber-300">🧭 Kỹ năng phiêu lưu</p>
+                <p className="text-slate-800 dark:text-slate-100">{prof.skillVi}</p>
+                <p className="mt-1 text-xs text-slate-500">Cả hệ {el.vi}: {ELEMENT_ROLE_VI[line.element]}.</p>
+                {line.element === "metal" ? <p className="mt-1 text-xs text-slate-500">🔧 Tiến hoá: {METAL_CARE_VI}.</p> : null}
               </div>
             ) : null}
 

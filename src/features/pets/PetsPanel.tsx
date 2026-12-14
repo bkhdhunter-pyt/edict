@@ -5,6 +5,7 @@ import { Loader2, Pencil, Volume2 } from "lucide-react";
 import { familyApi, type FamilySession } from "@/lib/familyClient";
 import {
   ELEMENT_INFO,
+  ELEMENT_ROLE_VI,
   PET_LINES,
   RARITY_VI,
   STAGE_VI,
@@ -24,6 +25,7 @@ import {
   type PetState,
 } from "@/lib/pets";
 import type { LearnerProgress } from "@/types/app";
+import { CARE_STEPS, GEAR_EVERY, ROBOT_CARE_ENERGY, type CareStep, type LogicPuzzle, type RobotCare } from "@/lib/robotCare";
 import { playUiTone, speakEnglishText } from "@/lib/sound";
 import { CompanionSprite, EggSprite, type PetMood } from "./CompanionSprite";
 import { PetCeremony } from "./PetCeremony";
@@ -31,6 +33,8 @@ import { PetProfileCard, useAttackCombo } from "./PetProfileCard";
 
 interface View {
   pets: PetState;
+  /** Bảo dưỡng hôm nay của các bạn rô-bốt hệ Kim */
+  robots?: Record<string, { care: RobotCare; puzzle: Omit<LogicPuzzle, "answer"> }>;
   studyDays: number;
   stardust: number;
 }
@@ -189,6 +193,45 @@ export const PetsPanel: React.FC<{
                 ngày học. Đủ 10 ngày, trứng sẽ nở ra một bạn đồng hành ngẫu nhiên trong {PET_LINES.length} loài.
               </p>
             )}
+            {active && activeLine?.element === "metal" && view.robots?.[active.id] ? (
+              <RobotCarePanel
+                name={petName(active, activeLine)}
+                data={view.robots[active.id]}
+                busy={busy}
+                soundEnabled={soundEnabled}
+                onStep={async (step) => {
+                  const res = await call<View & { reward?: { energy: number; gear: boolean } }>("petRobotCare", { id: active.id, step });
+                  if (res) {
+                    setPetMood("happy");
+                    window.setTimeout(() => setPetMood("idle"), 1600);
+                    if (res.reward) {
+                      setMsg({ text: `🔧 Bảo dưỡng xong! +${res.reward.energy} năng lượng${res.reward.gear ? " và 1 Bánh Răng Bạc ⚙️" : ""}.`, ok: true });
+                      emitPetsChanged();
+                    }
+                  }
+                }}
+                onAnswer={async (choice) => {
+                  const res = await call<View & { correct?: boolean; reward?: { energy: number; gear: boolean } }>("petRobotPuzzle", { id: active.id, choice });
+                  if (!res) return;
+                  if (res.correct) {
+                    playUiTone("xp", soundEnabled);
+                    setPetMood("excited");
+                    window.setTimeout(() => setPetMood("idle"), 1800);
+                    setMsg({
+                      text: res.reward
+                        ? `🧠 Đúng rồi! Bảo dưỡng xong: +${res.reward.energy} năng lượng${res.reward.gear ? " và 1 Bánh Răng Bạc ⚙️" : ""}.`
+                        : "🧠 Đúng rồi! Em làm nốt các bước chăm sóc nhé.",
+                      ok: true,
+                    });
+                    if (res.reward) emitPetsChanged();
+                  } else {
+                    setPetMood("dizzy");
+                    window.setTimeout(() => setPetMood("idle"), 1600);
+                    setMsg({ text: "Chưa đúng — em nhìn kỹ quy luật rồi thử lại nhé!", ok: false });
+                  }
+                }}
+              />
+            ) : null}
             {msg ? (
               <p role="status" className={`mt-3 rounded-xl px-3 py-2 text-sm font-bold ${msg.ok ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900"}`}>
                 {msg.text}
@@ -340,11 +383,11 @@ export const PetsPanel: React.FC<{
       <div className="clay-card p-5">
         <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">💎 Pha lê tiến hoá</h3>
         <p className="text-xs text-slate-500">
-          Mỗi Rương Tuần tặng 1 pha lê đúng hệ của bạn đang đi cùng. Có thể đổi {CRYSTAL_DUST_COST} bụi sao lấy 1 pha lê (đang có ✨ {view.stardust}).
+          Mỗi Rương Tuần tặng 1 pha lê đúng hệ của bạn đang đi cùng. Rô-bốt hệ Kim còn nhận Bánh Răng Bạc khi được bảo dưỡng đều. Có thể đổi {CRYSTAL_DUST_COST} bụi sao lấy 1 pha lê (đang có ✨ {view.stardust}).
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(Object.keys(ELEMENT_INFO) as PetElement[]).map((el) => (
-            <div key={el} className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
+            <div key={el} title={`Hệ ${ELEMENT_INFO[el].vi}: ${ELEMENT_ROLE_VI[el]}`} className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
               <span className="text-xl" aria-hidden="true">{ELEMENT_INFO[el].emoji}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-extrabold leading-tight text-slate-800 dark:text-slate-100">{ELEMENT_INFO[el].crystalVi}</p>
@@ -506,6 +549,81 @@ const ActiveInfo: React.FC<{
         </div>
       ) : (
         <p className="rounded-2xl bg-amber-50 p-3 text-sm font-extrabold text-amber-900">🌟 {vi} đã trưởng thành! Cảm ơn em đã học chăm chỉ.</p>
+      )}
+    </div>
+  );
+};
+
+/** Bảo dưỡng rô-bốt hệ Kim: lau gỉ, đánh bóng, sạc pin + một câu đố logic mỗi ngày */
+const RobotCarePanel: React.FC<{
+  name: string;
+  data: { care: RobotCare; puzzle: Omit<LogicPuzzle, "answer"> };
+  busy: boolean;
+  soundEnabled: boolean;
+  onStep: (step: CareStep) => void;
+  onAnswer: (choice: number) => void;
+}> = ({ name, data, busy, soundEnabled, onStep, onAnswer }) => {
+  const { care, puzzle } = data;
+  const stepsDone = CARE_STEPS.filter((s) => care.steps.includes(s.id)).length;
+  const done = care.solved && stepsDone === CARE_STEPS.length;
+  const toGear = GEAR_EVERY - (care.sessions % GEAR_EVERY);
+  return (
+    <div className="mt-3 rounded-2xl border-2 border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+      <p className="text-sm font-extrabold text-slate-800 dark:text-slate-100">🔧 Bảo dưỡng {name} hôm nay</p>
+      <p className="text-xs text-slate-500">
+        Rô-bốt hệ Kim lớn lên nhờ được chăm sóc và học hỏi. Xong cả 4 việc: +{ROBOT_CARE_ENERGY} năng lượng
+        {done ? "" : ` · còn ${toGear} buổi nữa được 1 Bánh Răng Bạc`}.
+      </p>
+      {done ? (
+        <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-900">
+          ✅ Đã bảo dưỡng xong hôm nay! {name} sáng bóng và đầy pin rồi. Mai em quay lại nhé.
+        </p>
+      ) : (
+        <>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {CARE_STEPS.map((s) => {
+              const ok = care.steps.includes(s.id);
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={busy || ok}
+                  onClick={() => {
+                    if (soundEnabled) speakEnglishText(s.en, "en-US", 0.9);
+                    onStep(s.id);
+                  }}
+                  className={`flex min-h-11 flex-col items-center rounded-xl border-2 px-1 py-1.5 text-xs font-bold ${
+                    ok ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-white text-slate-700 hover:border-sky-400 dark:bg-slate-900 dark:text-slate-200"
+                  }`}
+                >
+                  <span className="text-xl" aria-hidden="true">{ok ? "✅" : s.emoji}</span>
+                  {s.vi}
+                  <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">{s.en}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-3 rounded-xl bg-white p-2.5 dark:bg-slate-900">
+            <p className="text-xs font-extrabold text-violet-700 dark:text-violet-300">🧠 Câu đố logic {care.solved ? "✅" : ""}</p>
+            <p className="text-sm text-slate-700 dark:text-slate-200">{puzzle.questionVi}</p>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-base font-extrabold text-slate-900 dark:text-white">
+              {puzzle.sequence.map((x, i) => (
+                <span key={i} className={`rounded-lg px-2 py-0.5 ${x === "?" ? "bg-violet-100 text-violet-700" : "bg-slate-100 dark:bg-slate-800"}`}>
+                  {x}
+                </span>
+              ))}
+            </p>
+            {care.solved ? null : (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {puzzle.options.map((o, i) => (
+                  <button key={i} type="button" disabled={busy} onClick={() => onAnswer(i)} className="clay-btn-ghost min-h-11 px-4 py-1.5 text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                    {o}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

@@ -1,7 +1,6 @@
 /**
- * Bạn Đồng Hành của eDict — nhân vật tự thiết kế (không dùng nhân vật có bản quyền).
- * 36 dòng × 3 dạng tiến hoá = 108 hình. Hình vẽ ghép từ các phần (thân, tai, đuôi, hoa văn)
- * trong CompanionSprite.
+ * Bạn Đồng Hành của eDict — theo "Bách khoa 36 Người Bạn Đồng Hành & Thú Cưng Phiêu Lưu"
+ * (10 hệ · 36 loài · 108 hình thái). Tranh minh hoạ nằm ở public/pets/{id}-{cấp}.webp.
  */
 
 export type PetElement = "leaf" | "fire" | "water" | "spark" | "wind" | "rock" | "star" | "dream" | "earth" | "metal";
@@ -60,6 +59,23 @@ export const STRONG_VS: Record<PetElement, { vs: PetElement[]; whyVi: string }> 
   star: { vs: ["dream", "spark"], whyVi: "Ánh sao soi sáng giấc mơ và át cả tia chớp." },
   dream: { vs: ["star", "metal"], whyVi: "Giấc mơ bay xa hơn cả các vì sao, làm mềm cả thép cứng." },
 };
+
+/** Vai trò phiêu lưu của từng hệ (theo bảng tổng quan trong tài liệu) */
+export const ELEMENT_ROLE_VI: Record<PetElement, string> = {
+  metal: "Giải đố cơ học, sạc năng lượng, chiếu hologram, sửa chữa",
+  leaf: "Mọc dây leo, tìm quả ngọt hồi sức, phát hiện lối đi ẩn",
+  fire: "Thắp sáng hang tối, làm tan băng tuyết, nấu ăn dã ngoại",
+  water: "Bơi lướt sóng, lặn tìm rương đáy biển, tạo cầu băng",
+  spark: "Chạy siêu tốc, sạc máy móc cổ đại, bật công tắc từ xa",
+  wind: "Trinh sát trên cao, thổi tan sương mù, hỗ trợ nhảy/lượn",
+  rock: "Đập vỡ đá chắn đường, đào tìm pha lê, làm lều trú ẩn",
+  star: "Dẫn đường bằng bản đồ sao, dịch chuyển ngắn, mở cổng cổ",
+  dream: "Hồi phục thể lực, hát ru xoa dịu sinh vật, thấy lối tàng hình",
+  earth: "Đào đường hầm, đi qua cát lún, tạo bậc thang, hộ vệ bình an",
+};
+
+/** Cách hệ Kim tiến hoá: chăm sóc và học hỏi thay vì ăn pha lê như các hệ khác */
+export const METAL_CARE_VI = "Chăm sóc (lau gỉ, đánh bóng, sạc pin) & Học hỏi (giải câu đố logic)";
 
 export const RARITY_VI: Record<PetRarity, string> = { common: "Thường gặp", rare: "Hiếm", epic: "Siêu hiếm" };
 /** Tỉ lệ khi trứng nở */
@@ -134,7 +150,8 @@ const ROWS: L[] = [
   ["mochi", "dream", "rare", "bean", "cat", "curl", "patch", ["#e9d5ff", "#faf5ff", "#9333ea"],
     ["Mèo Mochi", "Mochikit"], ["Mèo Ru Ngủ", "Lullacat"], ["Mèo Trăng Mộng", "Moondreamer"], "I love bedtime stories.", "Tớ thích nghe kể chuyện trước khi ngủ."],
   ["lumi", "dream", "epic", "round", "antenna", "star", "stars", ["#c4b5fd", "#f5f3ff", "#f472b6"],
-    ["Đom Đóm Mơ", "Lumibug"], ["Đom Đóm Ánh Trăng", "Glowmoth"], ["Tiên Đom Đóm", "Lumifae"], "I love glowing in the dark.", "Tớ thích phát sáng trong bóng tối."],  // ---- Đất (Thổ) ----
+    ["Đom Đóm Mơ", "Lumibug"], ["Đom Đóm Ánh Trăng", "Glowmoth"], ["Tiên Đom Đóm", "Lumifae"], "I love glowing in the dark.", "Tớ thích phát sáng trong bóng tối."],
+  // ---- Đất (Thổ) ----
   ["molly", "earth", "common", "round", "bear", "none", "patch", ["#c89f7b", "#fdf6ec", "#7c4a21"],
     ["Chuột Chũi Con", "Moleling"], ["Chuột Chũi Đào Hầm", "Tunnelmole"], ["Chúa Tể Đường Hầm", "Burrowking"], "I love digging tunnels.", "Tớ thích đào đường hầm."],
   ["sandkit", "earth", "common", "bean", "fox", "fluffy", "spots", ["#fcd9a0", "#fffbeb", "#b45309"],
@@ -147,7 +164,7 @@ const ROWS: L[] = [
   ["bolty", "metal", "common", "box", "none", "none", "none", ["#9ca3af", "#e5e7eb", "#475569"],
     ["Bù-Lông", "Bolty"], ["Thép-Nhí", "Steely"], ["Thiết-Giáp", "Titan-Fe"], "I love helping my friends.", "Tớ thích giúp đỡ bạn bè."],
   ["coppy", "metal", "common", "bean", "none", "none", "none", ["#d97745", "#fde3c8", "#9a3412"],
-    ["Cuộn-Dây", "Coppy"], ["Điện-Nhí", "Volty"], ["Lôi-Thần Đồng", "Aero-Cu"], "I love running and beeping!", "Tớ thích chạy nhảy và kêu bíp bíp!"],
+    ["Cuộn-Dây", "Coppy"], ["Tia-Chớp", "Volty"], ["Lôi-Thần Đồng", "Aero-Cu"], "I love running and beeping!", "Tớ thích chạy nhảy và kêu bíp bíp!"],
   ["silvy", "metal", "rare", "drop", "none", "none", "none", ["#e2e8f0", "#f8fafc", "#64748b"],
     ["Giọt-Bạc", "Silvy"], ["Gương-Sáng", "Lumi-Ag"], ["Ngân-Hà", "Astro-Ag"], "I love keeping things tidy.", "Tớ thích giữ mọi thứ gọn gàng."],
   ["goldy", "metal", "epic", "round", "none", "none", "none", ["#facc15", "#fef9c3", "#b45309"],
@@ -212,6 +229,54 @@ const PROFILE: Record<string, [string, string, string]> = {
   goldy: ["Golden Laser", "Tia Laser Vàng", "Vàng (ký hiệu Au) gần như không bị gỉ, nên đồ vàng cổ hàng nghìn năm tuổi vẫn sáng bóng."],
 };
 
+/** Kỹ năng phiêu lưu và hình dáng 3 cấp — theo Bách khoa 36 loài */
+const ADVENTURE: Record<string, { skillVi: string; looksVi: [string, string, string] }> = {
+  bolty: { skillVi: "Nâng vật nặng, che chắn cho bạn và tự tính toán giải câu đố cơ học khó.", looksVi: ["Khối lập phương bo tròn bằng sắt xám, ốc vít nhỏ trên đầu, mắt LED to tròn, hay cuộn tròn lăn đi.", "Cao lớn hơn, chạy bằng bánh xích mini, đội mũ bảo hộ thép, tay kẹp cơ khí.", "Hiệp sĩ tương lai bằng thép bóng loáng có mạch xanh dương phát sáng, cánh tay biến hoá đa năng."] },
+  coppy: { skillVi: "Sạc năng lượng cho cửa và máy móc hỏng, xử lý dữ liệu siêu tốc, mở khoá hệ thống điện.", looksVi: ["Cục pin tròn màu đồng đỏ, hai ăng-ten lò xo rung rinh, phát tia lửa vui mắt.", "Thân thuôn khí động học, đi giày trượt phản lực, tay gắn tụ điện.", "Đồng ánh kim kết hợp kính trong suốt, đôi cánh năng lượng điện từ bay lượn."] },
+  silvy: { skillVi: "Chiếu đèn trong bóng tối, phát hologram 3D gợi ý đáp án, tạo lá chắn ánh sáng và giải mã chữ cổ.", looksVi: ["Giọt nước bạc bóng bay lơ lửng, màn hình mặt kính hiện emoji sinh động.", "Có thêm vòng cảm biến xoay quanh thân.", "Phi hành gia tương lai thanh thoát, vỏ bạc ánh cầu vồng."] },
+  goldy: { skillVi: "Dùng tia laser vàng vẽ cầu nối, sửa đồ vỡ và cộng hưởng tăng sức mạnh cho cả đội.", looksVi: ["Ngôi sao mũm mĩm bằng vàng đội vương miện mini hơi lệch, hay nhảy tưng tưng.", "Tiểu hoàng tử rô-bốt nhanh nhẹn với áo choàng năng lượng ngắn.", "Oai vệ mà thân thiện, kết hợp vàng kim và lõi pha lê phát sáng ở ngực."] },
+  mossmiu: { skillVi: "Đánh hơi tìm kho báu chôn dưới đất và leo cây hái vật phẩm trên cao.", looksVi: ["Mèo con đáng yêu có chồi non trên đầu.", "Mèo khoác áo choàng lá xanh, đuôi hình chiếc lá.", "Mèo linh thú oai vệ với bờm lá rậm và hoa dại nở rộ."] },
+  clover: { skillVi: "Giúp tìm được vật phẩm hiếm và nhảy cao qua các bụi gai.", looksVi: ["Thỏ bông xanh nhạt, tai ngắn mũm mĩm.", "Thỏ có đuôi hình cỏ ba lá may mắn.", "Thỏ thanh thoát với vòng hoa rực rỡ quanh cổ, chạy để lại vệt hoa."] },
+  budbear: { skillVi: "Húc đổ thân cây mục chắn đường và tạo vùng nghỉ ngơi hồi năng lượng.", looksVi: ["Gấu con tròn xoe đội nụ hoa trên đầu.", "Gấu lớn hơn có hoa nở trên vai.", "Gấu khổng lồ hiền lành, lưng mang cả một tán cây nhỏ toả bóng mát."] },
+  lotus: { skillVi: "Tạo thảm lá sen khổng lồ giúp em đi bộ qua sông hồ.", looksVi: ["Cá vàng nhỏ đội lá sen như chiếc ô.", "Cá lớn vây xoè hình cánh hoa sen hồng.", "Linh thú cá rồng uyển chuyển bay lơ lửng trên mặt nước, toả hương thơm."] },
+  ember: { skillVi: "Soi sáng cả vùng rộng trong đêm và sưởi ấm khi đi qua vùng tuyết.", looksVi: ["Cáo nhỏ có chóp đuôi phát sáng như que diêm.", "Cáo nhanh nhẹn với đuôi lửa hồng bồng bềnh.", "Cáo rực rỡ có vòng hào quang mặt trời sau lưng."] },
+  toasty: { skillVi: "Nấu đồ ăn dã ngoại giúp cả đội chạy nhanh hơn và thân nhau hơn.", looksVi: ["Rồng mũm mĩm màu vàng ruộm như ổ bánh mì mới nướng.", "Rồng đeo tạp dề lửa, bụng tròn ấm áp.", "Rồng đầu bếp vạm vỡ với đôi cánh toả hơi ấm dễ chịu."] },
+  cinder: { skillVi: "Làm tan nhanh những tảng băng khổng lồ chặn cửa hang.", looksVi: ["Gấu đen nhỏ có những đốm than đỏ lấp lánh.", "Gấu cầm ngọn đuốc lửa ở tay.", "Gấu oai phong với lớp giáp đá dung nham phát sáng ấm áp."] },
+  phoenix: { skillVi: "Đốt cháy chướng ngại vật gai góc và hồi năng lượng tức thì cho cả đội.", looksVi: ["Chim sẻ nhỏ lông cam, hay hắt xì ra tia lửa nhỏ.", "Chim ưng đỏ rực có mào lửa.", "Phượng hoàng lộng lẫy với sải cánh rực sáng bầu trời."] },
+  bubbly: { skillVi: "Chở em lướt trên mặt nước, vượt qua các dòng chảy xiết.", looksVi: ["Hải cẩu trắng tròn hay thổi bong bóng nước.", "Hải cẩu lướt sóng có bờm bọt biển.", "Hải cẩu vương giả đội vương miện vỏ sò, lướt đi cực nhanh."] },
+  ripple: { skillVi: "Phun tia nước mạnh để xoay bánh xe nước hoặc rửa sạch bùn đất.", looksVi: ["Rái cá nhỏ ôm viên đá cuội ướt.", "Rái cá đeo khăn choàng nước trong suốt.", "Rái cá mạnh mẽ điều khiển hai dòng nước xoáy quanh tay."] },
+  pebble: { skillVi: "Tạo cầu băng tạm thời trên mặt nước và trượt tuyết siêu tốc.", looksVi: ["Chim cánh cụt béo tròn đội mũ tuyết.", "Cụt trượt băng chuyên nghiệp với đôi cánh sắc nét.", "Vua cánh cụt khoác áo choàng băng pha lê oai nghiêm."] },
+  coral: { skillVi: "Tạo bong bóng khí giúp em lặn xuống đáy biển tìm kho báu.", looksVi: ["Sứa nhỏ màu hồng san hô phát sáng nhẹ.", "Sứa trong suốt mang viên ngọc trai lấp lánh bên trong.", "Sứa khổng lồ lung linh như chiếc đèn chùm đại dương."] },
+  zippy: { skillVi: "Chui vào các đường ống nhỏ để bật công tắc điện từ bên trong.", looksVi: ["Bọ cánh cứng mini có cặp râu hình tia sét.", "Bọ vỏ tím ánh kim phát ra tiếng lách tách.", "Bọ chiến binh có cánh năng lượng điện từ cực ngầu."] },
+  static: { skillVi: "Cuộn tròn lăn siêu tốc để thu thập vật phẩm và phá các hộp gỗ.", looksVi: ["Nhím tròn xoe, lông dựng đứng vì tĩnh điện.", "Nhím có gai phát sáng vàng rực.", "Nhím rực rỡ với bộ gai toả tia điện bảy sắc cầu vồng."] },
+  neon: { skillVi: "Giúp em di chuyển nhanh hơn và bật cùng lúc nhiều trụ năng lượng.", looksVi: ["Ngựa con có chiếc sừng nhỏ phát sáng như bóng đèn.", "Kỳ lân có bờm tia chớp phóng khoáng.", "Kỳ lân uy nghi với dải cực quang uốn lượn theo mỗi bước chạy."] },
+  puffin: { skillVi: "Bay lên cao để mở rộng bản đồ xung quanh và thổi bay sương mù.", looksVi: ["Chim non màu xanh ngọc, cánh nhỏ hay vỗ lạch bạch.", "Chim én thon gọn lướt gió êm ái.", "Đại bàng xanh với đôi cánh tạo luồng gió xoáy mạnh mẽ."] },
+  dandy: { skillVi: "Tạo luồng gió nâng giúp em nhảy lên các vách đá cao.", looksVi: ["Thỏ có đuôi xù trắng như bông bồ công anh.", "Thỏ dùng tai dài làm cánh quạt, bay lơ lửng trên mây.", "Thỏ năng động lướt đi trên một cơn lốc nhỏ êm ái."] },
+  kitewing: { skillVi: "Giúp em lướt từ đỉnh núi xuống thung lũng an toàn.", looksVi: ["Cáo nhỏ có màng cánh giữa chân trước và chân sau.", "Cáo chao lượn điệu nghệ như cánh diều.", "Cáo thanh lịch với dải lụa gió quấn quanh người."] },
+  owlet: { skillVi: "Đưa ra gợi ý thông minh khi em gặp câu đố khó.", looksVi: ["Cú mèo tròn như cục bông, mắt to ngơ ngác.", "Cú đeo kính tri thức bằng lông vũ.", "Cú hoàng gia lông ánh bạc, đôi mắt nhìn xuyên màn đêm."] },
+  pebbo: { skillVi: "Đẩy khối đá nặng vào đúng chỗ để giải đố và che chắn đá lở.", looksVi: ["Viên đá cuội có hai mắt to tròn và tay chân nhỏ xíu.", "Khối đá lớn thân thiện, có rêu xanh mọc trên vai.", "Người khổng lồ đá hiền hoà, trên đầu có chỏm tuyết nhỏ."] },
+  shelly: { skillVi: "Biến thành chiếc lều an toàn cho em trú khi gặp bão cát hay mưa lớn.", looksVi: ["Ốc sên mang vỏ đá cuội nặng trịch nhưng vẫn cố bò.", "Ốc có vỏ hình tháp canh kiên cố.", "Ốc khổng lồ mang cả một lâu đài cổ tích thu nhỏ trên lưng."] },
+  crystal: { skillVi: "Húc vỡ tường đá cứng nhất và dò tìm mỏ pha lê tiến hoá ẩn giấu.", looksVi: ["Tê giác con có chiếc sừng pha lê trong suốt.", "Tê giác có tinh thể thạch anh tím mọc dọc sống lưng.", "Tê giác lấp lánh toàn thân như kim cương."] },
+  twinkle: { skillVi: "Chiếu tia sáng chỉ đường tới rương kho báu hoặc nhiệm vụ tiếp theo.", looksVi: ["Mèo đen có đốm sáng hình ngôi sao trên trán.", "Mèo có các đường nối chòm sao phát sáng trên thân.", "Mèo huyền bí với bộ lông chứa cả dải ngân hà lấp lánh."] },
+  comet: { skillVi: "Lướt dịch chuyển tức thời qua khe vực nhỏ hoặc tường rào.", looksVi: ["Cáo nhỏ chạy nhanh để lại vệt bụi sáng mờ.", "Cáo có chiếc đuôi dài rực sáng như sao băng.", "Cáo uyển chuyển với chiếc đuôi bồng bềnh sắc tím hồng của tinh vân."] },
+  celestia: { skillVi: "Mở các cổng dịch chuyển cổ đại và biến bầu trời thành đêm sao tuyệt đẹp.", looksVi: ["Hươu con có cặp sừng nhú lên hai ngôi sao nhỏ.", "Hươu thanh cao với gạc phát sáng rực rỡ.", "Linh thú hươu tráng lệ, cặp gạc nâng cả một hành tinh nhỏ xoay tròn."] },
+  fluff: { skillVi: "Tạo chiếc nệm mây êm giúp em nhảy từ trên cao xuống không bị đau.", looksVi: ["Cừu con lông bông màu hồng phấn như kẹo bông gòn.", "Cừu bay lơ lửng trên đám mây nhỏ, đeo chuông vàng.", "Cừu lộng lẫy với bộ lông chuyển màu cầu vồng dịu mắt."] },
+  mochi: { skillVi: "Hát ru cho các sinh vật chắn đường ngủ say để em đi qua nhẹ nhàng.", looksVi: ["Mèo trắng mũm mĩm, mềm dẻo như bánh mochi.", "Mèo đội mũ ngủ hình trăng khuyết, hay ôm gối.", "Mèo thần bí nằm nghỉ trên vầng trăng lưỡi liềm bay lơ lửng."] },
+  lumi: { skillVi: "Nhìn thấy lối đi tàng hình và mở khoá những vùng đất cổ tích ẩn giấu.", looksVi: ["Đom đóm tròn xoe toả ánh sáng pastel dịu nhẹ.", "Đom đóm có đôi cánh ren lung linh như ánh trăng.", "Nàng tiên đom đóm nhỏ nhắn cầm đũa phép sao, rắc bụi lấp lánh."] },
+  molly: { skillVi: "Đào đường hầm ngắn xuyên qua tường đất hoặc bụi rậm để mở lối đi tắt.", looksVi: ["Chuột chũi nhỏ màu nâu đất, mũi hồng, hai bàn tay hơi quá khổ.", "Đeo kính bảo hộ và mũ có đèn pin nhỏ, móng vuốt cứng cáp.", "Khoác áo choàng thám hiểm, đội vương miện đồng mini, đôi tay bọc giáp đào đất."] },
+  sandkit: { skillVi: "Giúp em đi qua vùng cát lún an toàn và quét sạch cát phủ trên các rương cổ.", looksVi: ["Cáo tai to màu vàng kem, chóp đuôi hay vương bụi cát.", "Cáo nhanh nhẹn quấn khăn choàng vải thô, đuôi xù như cồn cát.", "Cáo thanh thoát có hoa văn sóng cát phát sáng nhẹ, đi không để lại dấu chân."] },
+  paddy: { skillVi: "Tạo bậc thang đất giúp em leo vách cao và làm lá chắn vững chắc trước gió cát.", looksVi: ["Rùa con có chiếc mai màu đất phù sa mịn màng.", "Trên mai mọc lên những thửa ruộng bậc thang mini xanh mướt.", "Rùa khổng lồ hiền lành, mang cả một ngọn đồi nhỏ có lối mòn và cỏ hoa trên lưng."] },
+  nghe: { skillVi: "Toả vòng sáng bình an xua tan sương mù, mở khoá đền đài cổ và bảo vệ cả đội.", looksVi: ["Nghê con mũm mĩm nặn từ đất sét mềm, mắt to tròn, miệng cười tươi theo nét điêu khắc dân gian.", "Lên màu gốm đất nung đỏ ấm, chạm hoa văn mây xoắn, cổ đeo lục lạc đồng.", "Linh thú nghê oai vệ mà hiền hậu, gốm tráng men ngọc viền vàng, bờm uốn lượn như mây trời."] },
+};
+
+/** Truyền thuyết của Bộ Tứ Linh Thú Siêu Hiếm */
+const LEGEND_VI: Record<string, string> = {
+  phoenix: "Biểu tượng của lòng dũng cảm và nguồn năng lượng bất tận.",
+  celestia: "Linh thú dẫn đường của bầu trời đêm, nâng đỡ hành tinh nhỏ giữa cặp gạc.",
+  lumi: "Sứ giả của những giấc mơ ngọt ngào.",
+  nghe: "Lấy cảm hứng từ linh vật Nghê canh đình chùa Việt Nam.",
+};
+
 /** Tính cách, biệt danh dòng và mô tả từng dạng — hiện có cho 4 dòng rô-bốt hệ Kim */
 interface Persona {
   /** Ví dụ "Sắt · Iron · Fe" */
@@ -269,11 +334,23 @@ export interface PetProfile {
   moveVi: string;
   factVi: string;
   persona?: Persona;
+  /** Kỹ năng phiêu lưu */
+  skillVi: string;
+  /** Hình dáng 3 cấp */
+  looksVi: [string, string, string];
+  /** Truyền thuyết — chỉ có ở Bộ Tứ Linh Thú Siêu Hiếm */
+  legendVi?: string;
 }
 
 export function petProfile(line: PetLine): PetProfile {
   const p = PROFILE[line.id] ?? ["Tackle", "Húc Nhẹ", ""];
-  return { moveEn: p[0], moveVi: p[1], factVi: p[2], persona: PERSONA[line.id] };
+  const adv = ADVENTURE[line.id] ?? { skillVi: "", looksVi: ["", "", ""] as [string, string, string] };
+  return { moveEn: p[0], moveVi: p[1], factVi: p[2], persona: PERSONA[line.id], skillVi: adv.skillVi, looksVi: adv.looksVi, legendVi: LEGEND_VI[line.id] };
+}
+
+/** Đường dẫn tranh minh hoạ; small = bản 128px cho ô nhỏ */
+export function petArtSrc(lineId: string, stage: 0 | 1 | 2, small = false): string {
+  return `/pets/${lineId}-${stage}${small ? "-s" : ""}.webp`;
 }
 
 export interface PetStats {
