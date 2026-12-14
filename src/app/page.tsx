@@ -92,6 +92,7 @@ import { LeaderboardPanel } from "@/features/family/LeaderboardPanel";
 import { ParentPanel } from "@/features/family/ParentPanel";
 import { StudyTimeGuard } from "@/features/wellbeing/StudyTimeGuard";
 import { PresencePing } from "@/features/presence/PresencePing";
+import { emitPraise } from "@/lib/pets";
 import {
   MILESTONES,
   WEEKLY_XP,
@@ -684,6 +685,11 @@ export default function HomePage(): React.JSX.Element {
     (fixed: number) => {
       if (fixed > 0) {
         awardXp(Math.min(20, 5 + fixed * 2), `Sửa ${fixed} lỗi sai trong Sổ lỗi sai`, undefined, activityKey("review", getTodayIso()));
+        emitPraise(
+          fixed === 1
+            ? { en: "You fixed an old mistake. Great memory!", vi: "Em đã sửa đúng 1 lỗi cũ — nhớ giỏi lắm!" }
+            : { en: `You fixed ${fixed} old mistakes. Super memory!`, vi: `Em đã sửa đúng ${fixed} lỗi cũ — trí nhớ siêu đỉnh!` }
+        );
       }
     },
     [awardXp]
@@ -692,6 +698,12 @@ export default function HomePage(): React.JSX.Element {
   const handleLessonComplete = useCallback(
     (unit: LessonUnit, part: LessonPart, percent: number) => {
       const key = `${unit.id}:${part}`;
+      const oldBest = progress.lessonScores?.[key] ?? -1;
+      if (percent === 100 && oldBest < 100) {
+        emitPraise({ en: "A perfect 100%! Amazing!", vi: `Điểm tuyệt đối 100% ở Unit ${unit.unitNo} — xuất sắc!` });
+      } else if (oldBest >= 0 && percent > oldBest) {
+        emitPraise({ en: `You beat your old score: ${oldBest}% → ${percent}%!`, vi: `Em đã vượt điểm cũ: ${oldBest}% → ${percent}%. Tiến bộ rõ luôn!` });
+      }
       setProgress((prev) => {
         const best = prev.lessonScores?.[key] ?? -1;
         if (percent <= best) return prev;
@@ -720,7 +732,7 @@ export default function HomePage(): React.JSX.Element {
         );
       }
     },
-    [awardXp]
+    [awardXp, progress.lessonScores]
   );
 
   const handleBossResult = useCallback(

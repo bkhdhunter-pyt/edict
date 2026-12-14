@@ -6,7 +6,7 @@ import { familyApi, type FamilySession } from "@/lib/familyClient";
 import { findPetLine } from "@/data/companions";
 import { visitorFor, type Visitor } from "@/data/visitors";
 import { specialDayFor } from "@/data/specialDays";
-import { MOOD_EVENT, PETS_CHANGED_EVENT, type MoodSignal, type PetState } from "@/lib/pets";
+import { MOOD_EVENT, PETS_CHANGED_EVENT, PRAISE_EVENT, type MoodSignal, type PetState, type PraiseDetail } from "@/lib/pets";
 import { speakEnglishText } from "@/lib/sound";
 import { CompanionSprite, EggSprite, type PetMood } from "./CompanionSprite";
 
@@ -148,6 +148,20 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
     window.addEventListener(MOOD_EVENT, onMood);
     return () => window.removeEventListener(MOOD_EVENT, onMood);
   }, [react, refresh, say]);
+
+  // Lời khen cụ thể (sửa lỗi cũ, điểm tuyệt đối, vượt điểm cũ…) — luôn được nói, đè lời khen chung
+  useEffect(() => {
+    const onPraise = (e: Event) => {
+      const d = (e as CustomEvent<PraiseDetail>).detail;
+      if (!d?.en) return;
+      window.setTimeout(() => {
+        react("excited", 3000);
+        say({ en: d.en, vi: d.vi }, 6000);
+      }, 700);
+    };
+    window.addEventListener(PRAISE_EVENT, onPraise);
+    return () => window.removeEventListener(PRAISE_EVENT, onPraise);
+  }, [react, say]);
 
   // Ngày đặc biệt + vị khách lạ
   useEffect(() => {

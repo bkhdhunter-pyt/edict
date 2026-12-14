@@ -170,6 +170,18 @@ export function taskProgress(task: ChallengeTask, metrics: Partial<ChallengeMetr
 
 export const MOOD_EVENT = "edict:pet-mood";
 export const PETS_CHANGED_EVENT = "edict:pets-changed";
+export const PRAISE_EVENT = "edict:pet-praise";
+
+export interface PraiseDetail {
+  en: string;
+  vi: string;
+}
+
+/** Lời khen cụ thể theo việc bé vừa làm (bạn đồng hành nói ra) */
+export function emitPraise(detail: PraiseDetail): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(PRAISE_EVENT, { detail }));
+}
 
 export type MoodSignal = "correct" | "wrong" | "xp" | "combo" | "reward" | "levelup" | "break";
 

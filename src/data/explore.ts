@@ -723,6 +723,203 @@ const SECONDARY: Record<ExploreTheme, Row[]> = {
   ],
 };
 
+/* ============ Thẻ bổ sung (giai đoạn 7): mỗi chủ đề thêm 2 thẻ cho mỗi khối ============ */
+const PRIMARY_MORE: Record<ExploreTheme, Row[]> = {
+  science: [
+    ["p-moon", "🌙", "Our Moon", "Mặt Trăng của chúng ta", [
+      ["The Moon goes around the Earth.", "Mặt Trăng quay quanh Trái Đất."],
+      ["It has no air and no water to drink.", "Trên đó không có không khí và không có nước để uống."],
+      ["The Moon does not make light. It shines with light from the Sun.", "Mặt Trăng không tự phát sáng. Nó sáng nhờ ánh sáng Mặt Trời."],
+    ], ["What does the Moon go around?", ["the Earth", "the Sun only", "a star"]],
+       ["Where does moonlight come from?", ["the Sun", "the Moon's fire", "big lamps"]],
+       "Không có gió trên Mặt Trăng nên dấu chân của các nhà du hành từ năm 1969 vẫn còn nguyên trên đó."],
+    ["p-bees", "🐝", "Busy bees", "Những chú ong chăm chỉ", [
+      ["Bees fly from flower to flower.", "Ong bay từ bông hoa này sang bông hoa khác."],
+      ["They collect sweet nectar and make honey.", "Chúng hút mật hoa ngọt và làm ra mật ong."],
+      ["Bees help flowers make fruit and seeds.", "Ong giúp hoa kết thành quả và hạt."],
+    ], ["What do bees make?", ["honey", "milk", "bread"]],
+       ["How do bees help flowers?", ["they help make fruit and seeds", "they cut the flowers", "they paint the flowers"]],
+       "Ong có thể \"nhảy múa\" để chỉ cho bạn trong tổ biết chỗ có nhiều hoa."],
+  ],
+  history: [
+    ["p-colau", "🚩", "The reed flag boy", "Cậu bé cờ lau", [
+      ["Long ago, a boy named Đinh Bộ Lĩnh looked after buffaloes.", "Ngày xưa, cậu bé Đinh Bộ Lĩnh đi chăn trâu."],
+      ["He played army games with his friends, using reeds as flags.", "Cậu cùng các bạn chơi đánh trận, lấy bông lau làm cờ."],
+      ["When he grew up, he joined the country together again.", "Lớn lên, ông đã thống nhất đất nước."],
+    ], ["What did the boys use as flags?", ["reeds", "shirts", "leaves of rice"]],
+       ["What did Đinh Bộ Lĩnh do when he grew up?", ["joined the country together", "became a fisherman", "went to the Moon"]],
+       "Năm 968, Đinh Bộ Lĩnh lên ngôi, đặt tên nước là Đại Cồ Việt và đóng đô ở Hoa Lư (Ninh Bình)."],
+    ["p-wheel", "🛞", "The wheel", "Chiếc bánh xe", [
+      ["People made the first wheels thousands of years ago.", "Con người làm ra những chiếc bánh xe đầu tiên từ hàng nghìn năm trước."],
+      ["Wheels helped people move heavy things easily.", "Bánh xe giúp con người di chuyển đồ nặng dễ dàng hơn."],
+      ["Today we see wheels on bikes, cars and trains.", "Ngày nay ta thấy bánh xe trên xe đạp, ô tô và tàu hoả."],
+    ], ["What did wheels help people move?", ["heavy things", "the clouds", "the sea"]],
+       ["Where can we see wheels today?", ["on bikes, cars and trains", "on fish", "on trees"]],
+       "Những chiếc bánh xe cổ nhất được tìm thấy có tuổi khoảng 5.500 năm, và lúc đầu được dùng để nặn gốm."],
+  ],
+  geography: [
+    ["p-halong", "⛵", "Hạ Long Bay", "Vịnh Hạ Long", [
+      ["Hạ Long Bay is in Quảng Ninh province.", "Vịnh Hạ Long ở tỉnh Quảng Ninh."],
+      ["It has nearly two thousand small rock islands.", "Vịnh có gần hai nghìn hòn đảo đá nhỏ."],
+      ["Many visitors come to see its green water and caves.", "Nhiều du khách đến ngắm nước xanh và những hang động."],
+    ], ["Where is Hạ Long Bay?", ["in Quảng Ninh", "in Cà Mau", "in Paris"]],
+       ["How many islands does it have?", ["nearly two thousand", "only two", "one hundred thousand"]],
+       "Tên \"Hạ Long\" có nghĩa là \"rồng đáp xuống\". Truyền thuyết kể rồng nhả ngọc tạo thành các đảo để giữ nước."],
+    ["p-rainforest", "🌳", "Rainforests", "Rừng mưa nhiệt đới", [
+      ["Rainforests are hot and very wet.", "Rừng mưa nhiệt đới nóng và rất ẩm ướt."],
+      ["Many animals live there, like monkeys, parrots and frogs.", "Rất nhiều con vật sống ở đó như khỉ, vẹt và ếch."],
+      ["The trees give our planet a lot of fresh air.", "Cây rừng cho hành tinh của chúng ta rất nhiều không khí trong lành."],
+    ], ["What is the weather like in a rainforest?", ["hot and very wet", "cold and dry", "snowy"]],
+       ["Which animal lives in a rainforest?", ["a parrot", "a polar bear", "a penguin"]],
+       "Rừng Amazon ở Nam Mỹ là khu rừng mưa nhiệt đới lớn nhất thế giới."],
+  ],
+  life: [
+    ["p-share", "🍎", "Sharing", "Biết chia sẻ", [
+      ["Sharing means letting others use or enjoy your things.", "Chia sẻ là để người khác cùng dùng hoặc cùng vui với đồ của mình."],
+      ["You can share toys, books or a snack with a friend.", "Em có thể chia đồ chơi, sách hay món ăn vặt với bạn."],
+      ["When we share, everyone feels happy.", "Khi biết chia sẻ, ai cũng thấy vui."],
+    ], ["What can you share with a friend?", ["a book", "your toothbrush", "your homework answers in a test"]],
+       ["How does everyone feel when we share?", ["happy", "angry", "sleepy"]],
+       "Chia sẻ không có nghĩa là phải cho hết. Em có thể nói \"Mình chơi xong lượt này rồi cho bạn mượn nhé\"."],
+    ["p-tidy", "🧺", "Tidying up", "Gọn gàng ngăn nắp", [
+      ["After playing, put your toys back in their box.", "Chơi xong, em cất đồ chơi lại vào hộp."],
+      ["Make your bed every morning.", "Mỗi sáng em gấp chăn, sắp xếp giường ngủ."],
+      ["A tidy room helps you find things quickly.", "Phòng gọn gàng giúp em tìm đồ nhanh hơn."],
+    ], ["What should you do after playing?", ["put your toys back", "throw them on the floor", "hide them under the bed"]],
+       ["How does a tidy room help you?", ["you find things quickly", "you lose your things", "you can't sleep"]],
+       "Mẹo nhỏ: dọn dẹp cùng một bài hát vui, hết bài là phòng đã gọn!"],
+  ],
+  arts: [
+    ["p-kite", "🪁", "Flying kites", "Thả diều", [
+      ["Children in Việt Nam love flying kites in summer.", "Trẻ em Việt Nam rất thích thả diều vào mùa hè."],
+      ["A kite needs wind and a long string.", "Con diều cần có gió và một sợi dây dài."],
+      ["Some kites have flutes that sing in the wind.", "Có những con diều gắn sáo, kêu vi vu trong gió."],
+    ], ["What does a kite need to fly?", ["wind and a long string", "water and sand", "a battery"]],
+       ["What do some kites have?", ["flutes that sing", "wheels", "eyes that blink"]],
+       "Đừng thả diều gần đường dây điện nhé — chọn bãi cỏ rộng, thoáng là an toàn nhất."],
+    ["p-origami", "🦢", "Paper folding", "Gấp giấy origami", [
+      ["Origami is the art of folding paper.", "Origami là nghệ thuật gấp giấy."],
+      ["It comes from Japan.", "Nó bắt nguồn từ Nhật Bản."],
+      ["With one square of paper, you can make a bird, a boat or a frog.", "Chỉ với một tờ giấy vuông, em có thể gấp con chim, chiếc thuyền hay chú ếch."],
+    ], ["What do we do in origami?", ["fold paper", "cut wood", "cook rice"]],
+       ["Where does origami come from?", ["Japan", "Brazil", "Egypt"]],
+       "Ở Nhật Bản, người ta tin rằng gấp đủ 1.000 con hạc giấy thì sẽ được một điều ước."],
+  ],
+};
+
+const SECONDARY_MORE: Record<ExploreTheme, Row[]> = {
+  science: [
+    ["s-gravity", "🍎", "Gravity", "Lực hấp dẫn", [
+      ["Gravity is the force that pulls things towards each other.", "Lực hấp dẫn là lực kéo các vật lại gần nhau."],
+      ["It keeps our feet on the ground and the Moon around the Earth.", "Nó giữ chân ta trên mặt đất và giữ Mặt Trăng quay quanh Trái Đất."],
+      ["Isaac Newton explained gravity more than 300 years ago.", "Isaac Newton đã giải thích lực hấp dẫn từ hơn 300 năm trước."],
+      ["The Moon's gravity is much weaker than the Earth's.", "Lực hấp dẫn của Mặt Trăng yếu hơn nhiều so với Trái Đất."],
+      ["That is why astronauts can jump very high there.", "Vì vậy các nhà du hành có thể nhảy rất cao trên đó."],
+    ], ["What keeps the Moon going around the Earth?", ["gravity", "the wind", "magnets"]],
+       ["Why can astronauts jump high on the Moon?", ["its gravity is weaker", "they wear springs", "the Moon is hot"]],
+       "Một bạn nặng 30 kg trên Trái Đất sẽ chỉ \"nặng\" khoảng 5 kg trên Mặt Trăng — chừng 1/6."],
+    ["s-sound", "🔊", "How sound travels", "Âm thanh truyền đi thế nào", [
+      ["Sound is made when something vibrates.", "Âm thanh sinh ra khi một vật rung động."],
+      ["The vibrations travel through air, water or solids to our ears.", "Rung động truyền qua không khí, nước hoặc vật rắn đến tai ta."],
+      ["In air, sound travels about 340 metres every second.", "Trong không khí, âm thanh đi khoảng 340 mét mỗi giây."],
+      ["It moves even faster through water.", "Trong nước, âm thanh còn đi nhanh hơn nữa."],
+      ["In space there is no air, so there is no sound at all.", "Ngoài vũ trụ không có không khí nên hoàn toàn không có âm thanh."],
+    ], ["What makes sound?", ["something that vibrates", "bright light", "cold air"]],
+       ["Why is there no sound in space?", ["there is no air", "it is too dark", "nobody talks there"]],
+       "Thấy chớp rồi đếm số giây tới khi nghe sấm, chia cho 3 là biết cơn giông cách em khoảng bao nhiêu kilômét."],
+  ],
+  history: [
+    ["s-vanmieu", "🏛️", "Việt Nam's first university", "Trường đại học đầu tiên", [
+      ["The Temple of Literature in Hà Nội was built in 1070.", "Văn Miếu ở Hà Nội được xây dựng năm 1070."],
+      ["In 1076, the Imperial Academy opened next to it.", "Năm 1076, Quốc Tử Giám được mở ngay bên cạnh."],
+      ["It is often called Việt Nam's first university.", "Nơi đây thường được gọi là trường đại học đầu tiên của Việt Nam."],
+      ["The names of top graduates were carved on stone steles.", "Tên những người đỗ tiến sĩ được khắc trên các bia đá."],
+      ["Each stele stands on the back of a stone turtle.", "Mỗi tấm bia được đặt trên lưng một con rùa đá."],
+    ], ["When did the Imperial Academy open?", ["1076", "1945", "2000"]],
+       ["What does each stele stand on?", ["a stone turtle", "a golden dragon", "a wooden boat"]],
+       "82 bia tiến sĩ ở Văn Miếu đã được UNESCO công nhận là Di sản tư liệu thế giới."],
+    ["s-paper", "📜", "The story of paper", "Câu chuyện về giấy", [
+      ["Before paper, people wrote on stone, clay, bamboo and silk.", "Trước khi có giấy, người ta viết lên đá, đất sét, thẻ tre và lụa."],
+      ["In China, around the year 105, Cai Lun improved the way of making paper.", "Ở Trung Quốc, khoảng năm 105, Thái Luân đã cải tiến cách làm giấy."],
+      ["He used tree bark, old cloth and plants.", "Ông dùng vỏ cây, vải cũ và cây cỏ."],
+      ["Paper was cheap and light, so knowledge spread faster.", "Giấy rẻ và nhẹ nên kiến thức được lan truyền nhanh hơn."],
+      ["The skill travelled west along trade routes like the Silk Road.", "Nghề làm giấy lan sang phía tây theo các con đường buôn bán như Con đường Tơ lụa."],
+    ], ["What did Cai Lun improve?", ["the way of making paper", "the printing press", "the compass"]],
+       ["Why did paper help knowledge spread?", ["it was cheap and light", "it was very heavy", "it could talk"]],
+       "Giấy dó của Việt Nam làm từ vỏ cây dó, rất bền — tranh Đông Hồ được in trên loại giấy này."],
+  ],
+  geography: [
+    ["s-sondoong", "🕳️", "Sơn Đoòng cave", "Hang Sơn Đoòng", [
+      ["Sơn Đoòng is in Phong Nha – Kẻ Bàng National Park, Quảng Bình.", "Sơn Đoòng nằm trong Vườn quốc gia Phong Nha – Kẻ Bàng, Quảng Bình."],
+      ["A local man, Hồ Khanh, found its entrance in the early 1990s.", "Một người dân địa phương là anh Hồ Khanh đã tìm ra cửa hang vào đầu những năm 1990."],
+      ["Explorers first went deep inside in 2009.", "Năm 2009, các nhà thám hiểm lần đầu đi sâu vào trong."],
+      ["It is one of the largest caves in the world.", "Đây là một trong những hang động lớn nhất thế giới."],
+      ["Inside, there is a jungle and even its own clouds.", "Bên trong có cả một khu rừng và thậm chí có mây riêng."],
+    ], ["Where is Sơn Đoòng?", ["in Quảng Bình", "in Lào Cai", "in Thailand"]],
+       ["What can you find inside the cave?", ["a jungle and clouds", "a shopping mall", "a desert"]],
+       "Hang lớn tới mức một khu nhà cao 40 tầng có thể nằm vừa trong một số đoạn của hang."],
+    ["s-poles", "🧊", "The North and South Poles", "Bắc Cực và Nam Cực", [
+      ["The Arctic, around the North Pole, is mostly a frozen ocean.", "Bắc Cực chủ yếu là một đại dương bị đóng băng."],
+      ["Antarctica, around the South Pole, is a continent covered in thick ice.", "Nam Cực là một lục địa phủ băng dày."],
+      ["Antarctica is the coldest, windiest place on Earth.", "Nam Cực là nơi lạnh nhất và nhiều gió nhất Trái Đất."],
+      ["Polar bears live in the Arctic, while penguins live in the south.", "Gấu Bắc Cực sống ở phía bắc, còn chim cánh cụt sống ở phía nam."],
+      ["Melting polar ice can make sea levels rise.", "Băng ở hai cực tan có thể làm mực nước biển dâng lên."],
+    ], ["What is Antarctica?", ["a continent covered in ice", "a frozen lake", "a hot desert"]],
+       ["Where do penguins live?", ["in the south", "in the Arctic", "in rainforests"]],
+       "Gấu Bắc Cực và chim cánh cụt không bao giờ gặp nhau ngoài tự nhiên — chúng sống ở hai đầu Trái Đất!"],
+  ],
+  life: [
+    ["s-mistakes", "🌱", "Learning from mistakes", "Học từ sai lầm", [
+      ["Everyone makes mistakes, even great scientists.", "Ai cũng mắc sai lầm, kể cả các nhà khoa học vĩ đại."],
+      ["A mistake shows us what we still need to practise.", "Sai lầm cho ta biết mình còn cần luyện tập điều gì."],
+      ["Instead of saying \"I can't do it\", try \"I can't do it yet\".", "Thay vì nói \"Mình không làm được\", hãy thử nói \"Mình chưa làm được\"."],
+      ["Look at what went wrong, then try a new way.", "Xem điều gì chưa ổn rồi thử một cách khác."],
+      ["Your brain grows stronger every time you keep trying.", "Bộ não của em mạnh lên mỗi lần em kiên trì thử lại."],
+    ], ["What can a mistake show us?", ["what we need to practise", "that we should give up", "nothing at all"]],
+       ["Which sentence is better to say?", ["I can't do it yet", "I will never do it", "It's someone else's fault"]],
+       "Cách suy nghĩ này gọi là \"tư duy phát triển\" (growth mindset) — Sổ lỗi sai trong eDict cũng dựa trên ý tưởng đó."],
+    ["s-help", "🙋", "Asking for help", "Biết nhờ giúp đỡ", [
+      ["Asking for help is a smart thing to do, not a weak one.", "Biết nhờ giúp đỡ là điều thông minh, không phải yếu đuối."],
+      ["First, try by yourself for a while.", "Trước hết, hãy tự cố gắng một lúc."],
+      ["Then explain clearly what you don't understand.", "Sau đó nói rõ mình chưa hiểu chỗ nào."],
+      ["You can ask a teacher, a parent or a friend.", "Em có thể hỏi thầy cô, bố mẹ hoặc bạn bè."],
+      ["If something online makes you scared or sad, always tell an adult you trust.", "Nếu thấy điều gì trên mạng làm em sợ hay buồn, hãy luôn kể với người lớn em tin tưởng."],
+    ], ["What should you do before asking for help?", ["try by yourself for a while", "cry loudly", "close the book"]],
+       ["Who can you tell if something online scares you?", ["an adult you trust", "nobody", "a stranger in a chat"]],
+       "Một câu hỏi hay thường bắt đầu bằng: \"Em đã thử… nhưng em chưa hiểu…\"."],
+  ],
+  arts: [
+    ["s-chess", "♟️", "Chess", "Cờ vua", [
+      ["Chess is a game for two players on a board of 64 squares.", "Cờ vua là trò chơi hai người trên bàn cờ 64 ô."],
+      ["An early form of the game began in India about 1,500 years ago.", "Dạng sơ khai của trò chơi bắt đầu ở Ấn Độ khoảng 1.500 năm trước."],
+      ["The goal is to trap the other player's king. This is called checkmate.", "Mục tiêu là vây bắt quân vua của đối phương, gọi là chiếu hết."],
+      ["Chess trains you to plan ahead and stay calm.", "Cờ vua rèn cho em biết tính trước và giữ bình tĩnh."],
+      ["Việt Nam has several grandmasters, such as Lê Quang Liêm.", "Việt Nam có nhiều đại kiện tướng, chẳng hạn Lê Quang Liêm."],
+    ], ["How many squares are on a chess board?", ["64", "10", "100"]],
+       ["What is checkmate?", ["trapping the other king", "losing your queen", "a draw"]],
+       "Cờ tướng của Việt Nam và cờ vua có chung \"tổ tiên\" là trò chơi cổ ở Ấn Độ."],
+    ["s-paralympics", "🦽", "The Paralympic Games", "Thế vận hội Paralympic", [
+      ["The Paralympic Games are for athletes with disabilities.", "Paralympic là thế vận hội dành cho vận động viên khuyết tật."],
+      ["The first Paralympics were held in Rome in 1960.", "Kỳ Paralympic đầu tiên được tổ chức ở Rome năm 1960."],
+      ["They take place in the same city, soon after the Olympic Games.", "Paralympic diễn ra ở cùng thành phố, ngay sau Thế vận hội Olympic."],
+      ["In 2016, weightlifter Lê Văn Công won Việt Nam's first Paralympic gold medal.", "Năm 2016, lực sĩ Lê Văn Công giành huy chương vàng Paralympic đầu tiên cho Việt Nam."],
+      ["Paralympians show us that courage has no limits.", "Các vận động viên Paralympic cho thấy lòng dũng cảm không có giới hạn."],
+    ], ["Who are the Paralympic Games for?", ["athletes with disabilities", "only children", "robots"]],
+       ["Who won Việt Nam's first Paralympic gold?", ["Lê Văn Công", "Quang Trung", "Leonardo da Vinci"]],
+       "Lê Văn Công thi đấu môn cử tạ cho người khuyết tật và còn lập kỷ lục thế giới tại kỳ Paralympic đó."],
+  ],
+};
+
+function mergeRows(a: Record<ExploreTheme, Row[]>, b: Record<ExploreTheme, Row[]>): Record<ExploreTheme, Row[]> {
+  return {
+    science: [...a.science, ...b.science],
+    history: [...a.history, ...b.history],
+    geography: [...a.geography, ...b.geography],
+    life: [...a.life, ...b.life],
+    arts: [...a.arts, ...b.arts],
+  };
+}
+
 function build(rows: Record<ExploreTheme, Row[]>, band: ExploreBand): ExploreCard[] {
   return (Object.keys(rows) as ExploreTheme[]).flatMap((theme) =>
     rows[theme].map(([id, emoji, titleEn, titleVi, sentences, q1, q2, factVi]) => ({
@@ -742,7 +939,10 @@ function build(rows: Record<ExploreTheme, Row[]>, band: ExploreBand): ExploreCar
   );
 }
 
-export const EXPLORE_CARDS: ExploreCard[] = [...build(PRIMARY, "primary"), ...build(SECONDARY, "secondary")];
+export const EXPLORE_CARDS: ExploreCard[] = [
+  ...build(mergeRows(PRIMARY, PRIMARY_MORE), "primary"),
+  ...build(mergeRows(SECONDARY, SECONDARY_MORE), "secondary"),
+];
 
 export function bandForGrade(grade?: number): ExploreBand {
   return grade !== undefined && grade <= 5 ? "primary" : "secondary";

@@ -14,6 +14,7 @@ import {
   type ExploreQuestion,
 } from "@/data/explore";
 import { playUiTone, speakEnglishText } from "@/lib/sound";
+import { FamilyQuiz } from "./FamilyQuiz";
 
 /** Thẻ đọc chủ đề hôm nay (T2–T6), thử thách việc tốt (T7), ôn tập tuần (CN) */
 export const ExploreToday: React.FC<{
@@ -270,6 +271,8 @@ const WeeklyReview: React.FC<{
   const [solved, setSolved] = useState<boolean[]>(() => questions.map(() => done));
   const [finished, setFinished] = useState(done);
   const [wasDone] = useState(done);
+  const [mode, setMode] = useState<"solo" | "family">("solo");
+  const [familyDone, setFamilyDone] = useState(false);
   const count = solved.filter(Boolean).length;
 
   return (
@@ -278,6 +281,42 @@ const WeeklyReview: React.FC<{
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
         10 câu hỏi về 5 thẻ khám phá trong tuần. Rủ bố mẹ, anh chị em cùng trả lời nhé! Đã đúng {count}/10.
       </p>
+      <div className="mt-3 inline-flex rounded-2xl bg-slate-100 p-1 dark:bg-slate-800" role="tablist" aria-label="Cách chơi">
+        {([
+          ["solo", "🧒 Em tự ôn"],
+          ["family", "👨‍👩‍👧 Cả nhà cùng chơi"],
+        ] as const).map(([m, label]) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={mode === m}
+            onClick={() => setMode(m)}
+            className={`rounded-xl px-3 py-1.5 text-sm font-extrabold ${mode === m ? "bg-white text-sky-700 shadow dark:bg-slate-700 dark:text-sky-300" : "text-slate-600 dark:text-slate-300"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === "family" ? (
+        <div className="mt-4">
+          <FamilyQuiz
+            items={questions}
+            soundEnabled={soundEnabled}
+            onFinish={() => {
+              setFamilyDone(true);
+              if (!finished) {
+                setFinished(true);
+                if (!done) onComplete();
+              }
+            }}
+          />
+          {familyDone && !wasDone ? (
+            <p className="mt-3 text-center text-sm font-extrabold text-emerald-700">Bài ôn tập tuần đã hoàn thành! +{REVIEW_XP} XP</p>
+          ) : null}
+        </div>
+      ) : (
+      <>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
         <div className="h-full bg-emerald-400 transition-all" style={{ width: `${count * 10}%` }} />
       </div>
@@ -313,6 +352,8 @@ const WeeklyReview: React.FC<{
           🎉 {wasDone ? "Em đã ôn xong tuần này rồi!" : `Cả tuần đã được ôn trọn vẹn! +${REVIEW_XP} XP`}
         </p>
       ) : null}
+      </>
+      )}
     </div>
   );
 };

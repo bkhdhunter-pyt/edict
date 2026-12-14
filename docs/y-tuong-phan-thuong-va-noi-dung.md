@@ -220,3 +220,9 @@ Lớp 3–5 đọc 3 câu đơn giản; lớp 6–9 đọc đoạn 5–6 câu, c
 - **Hiệu ứng nhẹ** (nút ✨ trên thanh đầu trang): ít pháo giấy, không rung. Chế độ đầy đủ rung nhẹ điện thoại khi mở rương.
 - **Bố mẹ tắt bất ngờ**: Góc Phụ huynh có công tắc tắt vị khách lạ và lời chào ngày đặc biệt.
 
+## Đã làm ở giai đoạn 7 (12/2026) — hoàn thiện các mục còn lại
+
+- **Thêm 20 thẻ Khám Phá**: mỗi khối lớp nay có 50 thẻ (10 thẻ mỗi chủ đề), ví dụ Mặt Trăng, Cậu bé cờ lau, Vịnh Hạ Long, Văn Miếu – Quốc Tử Giám, hang Sơn Đoòng, Paralympic.
+- **Chủ nhật — Cả nhà cùng chơi**: 2–4 người chơi chung một máy, lần lượt trả lời 10 câu ôn tập tuần. Đúng ngay +2 điểm, đúng lần hai +1 điểm, cộng thành điểm chung của cả nhà (không xếp hạng). Có nút đọc lại bài khi bí. Chơi xong cũng tính là đã ôn tập tuần.
+- **Lời khen cụ thể của bạn đồng hành**: "Em đã sửa đúng 4 lỗi cũ — trí nhớ siêu đỉnh!", "Điểm tuyệt đối 100%…", "Em đã vượt điểm cũ: 60% → 85%".
+
