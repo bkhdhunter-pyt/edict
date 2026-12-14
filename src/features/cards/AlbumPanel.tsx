@@ -100,6 +100,18 @@ export const AlbumPanel: React.FC<{
           })}
         </div>
 
+        {album.season ? (
+          activeSeasons(todayLocal()).includes(album.season) ? (
+            <p className="mt-3 rounded-2xl bg-emerald-50 px-4 py-2 text-sm font-extrabold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+              {album.emoji} Đang vào mùa! Thẻ {SEASON_INFO[album.season].vi} có thể rơi ra từ rương và đổi bằng bụi sao đến hết dịp này.
+            </p>
+          ) : (
+            <p className="mt-3 rounded-2xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              🗓️ Album theo mùa: thẻ chỉ xuất hiện vào dịp {SEASON_INFO[album.season].vi} ({SEASON_INFO[album.season].whenVi}). Thẻ đã có thì giữ mãi.
+            </p>
+          )
+        ) : null}
+
         {collection.albumsDone.includes(album.id) ? (
           <p className="mt-3 rounded-2xl bg-amber-50 px-4 py-2 text-sm font-extrabold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
             🏆 Danh hiệu: {album.titleVi}

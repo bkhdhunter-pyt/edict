@@ -200,7 +200,7 @@ Lớp 3–5 đọc 3 câu đơn giản; lớp 6–9 đọc đoạn 5–6 câu, c
 
 - **Bạn Đồng Hành** (tab riêng + bạn nhỏ nổi ở góc màn hình): 28 loài tự thiết kế × 3 dạng = 84 hình, 8 hệ (Lá, Lửa, Nước, Tia Chớp, Gió, Đá, Sao, Mộng), 3 độ hiếm (70/25/5%). Không dùng nhân vật có bản quyền.
   - Trứng đầu tiên nở sau 10 ngày học (ngày mở Rương Kho Báu). Từ bạn thứ hai: hoàn thành 10 thử thách theo độ tuổi → trứng mới nở sau 3 ngày học.
-  - Năng lượng: +1 mỗi ngày học, +2 Rương Tuần, +1 việc tốt được duyệt. Tiến hoá: 25 năng lượng + 1 pha lê cùng hệ, rồi 30 + 2 pha lê (khoảng 20–30 ngày học mỗi lần). Pha lê từ Rương Tuần hoặc đổi 15 bụi sao.
+  - Năng lượng: +1 mỗi ngày học, +2 Rương Tuần, +1 việc tốt được duyệt. Tiến hoá: 30 năng lượng + 1 pha lê cùng hệ, rồi 36 + 2 pha lê (mô phỏng 90 ngày: nở ở ngày học 10, tiến hoá sau 22 và 27 ngày học). Pha lê từ Rương Tuần hoặc đổi 15 bụi sao.
   - Biểu cảm theo việc học: đúng → vui, sai → buồn rồi quyết tâm, chuỗi đúng/lên cấp → phấn khích, nhận quà → yêu thương, giờ nghỉ/đêm khuya → buồn ngủ. Lời khen ngẫu nhiên song ngữ.
 - **Vị khách lạ**: khoảng 1/5 số ngày, kể một điều thú vị bằng tiếng Anh, +1 bụi sao.
 - **Ngày đặc biệt**: Thứ Sáu bụi sao (nhân đôi), Ngày Trái Đất, Quốc tế Thiếu nhi, Ngày Động vật… với lời chào riêng.

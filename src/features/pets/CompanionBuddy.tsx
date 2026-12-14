@@ -193,8 +193,8 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
     react("excited", 3000);
     let extra = "";
     try {
-      const res = await familyApi<{ ok?: boolean; already?: boolean }>("visitorClaim", { token: session.token });
-      if (res.ok) extra = " (+✨ bụi sao)";
+      const res = await familyApi<{ ok?: boolean; already?: boolean; gained?: number }>("visitorClaim", { token: session.token });
+      if (res.ok) extra = ` (+${res.gained ?? 1} ✨ bụi sao)`;
     } catch {
       // bỏ qua
     }

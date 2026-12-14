@@ -1141,14 +1141,14 @@ export default function HomePage(): React.JSX.Element {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex h-11 items-center justify-center gap-1.5 px-3 text-xs sm:text-sm ${
+                className={`inline-flex min-h-11 items-center justify-center gap-1.5 px-2 py-1 text-xs sm:px-3 sm:text-sm ${
                   active
                     ? "clay-btn-primary"
                     : "clay-btn-ghost text-slate-700 dark:text-slate-200"
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{tab.label}</span>
+                <span className="text-center leading-tight sm:truncate">{tab.label}</span>
                 {tab.badge !== undefined ? (
                   <span className="rounded-full bg-amber-300 px-2 py-0.5 text-[11px] font-extrabold text-slate-900">
                     {tab.badge}

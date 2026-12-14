@@ -671,6 +671,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const recent = wallet.entries.filter((e) => e.kind === "chest").map((e) => e.coins);
       const coins = rollChestCoins(`${session.code}:${session.memberId}:${today}`, recent);
       const now = Date.now();
+      // Trứng đầu tiên bắt đầu đếm từ ngày học này, kể cả khi bé chưa mở tab Bạn Đồng Hành
+      petsOf(wallet);
       wallet.chestDays = chestDayCount(wallet) + 1;
       wallet.entries.push({ date: today, coins, kind: "chest", at: now });
       wallet.earned += coins;
@@ -860,7 +862,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       wallet.visitorDays = [...(wallet.visitorDays ?? []), today].slice(-40);
       wallet.stardust = (wallet.stardust ?? 0) + dustMultiplier(today);
       await kv.set(walletKey(session.code, session.memberId), wallet);
-      return NextResponse.json({ ok: true, stardust: wallet.stardust });
+      return NextResponse.json({ ok: true, stardust: wallet.stardust, gained: dustMultiplier(today) });
     }
 
     /* ---------- Bạn đồng hành ---------- */

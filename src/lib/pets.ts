@@ -59,7 +59,7 @@ export interface PetState {
 export const FIRST_EGG_DAYS = 10;
 export const NEXT_EGG_DAYS = 3;
 /** Năng lượng cần để tiến hoá: bé con → thiếu niên, thiếu niên → trưởng thành */
-export const EVOLVE_ENERGY = [25, 30] as const;
+export const EVOLVE_ENERGY = [30, 36] as const;
 export const EVOLVE_CRYSTALS = [1, 2] as const;
 export const CRYSTAL_DUST_COST = 15;
 export const MAX_COMPANIONS = 40;

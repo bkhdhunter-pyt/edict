@@ -310,7 +310,7 @@ export const PetsPanel: React.FC<{
             <div key={el} className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
               <span className="text-xl" aria-hidden="true">{ELEMENT_INFO[el].emoji}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-extrabold text-slate-800 dark:text-slate-100">{ELEMENT_INFO[el].crystalVi}</p>
+                <p className="text-xs font-extrabold leading-tight text-slate-800 dark:text-slate-100">{ELEMENT_INFO[el].crystalVi}</p>
                 <p className="text-xs text-slate-500">× {pets.crystals[el] ?? 0}</p>
               </div>
               <button
