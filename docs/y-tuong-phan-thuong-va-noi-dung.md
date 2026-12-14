@@ -232,3 +232,9 @@ Lớp 3–5 đọc 3 câu đơn giản; lớp 6–9 đọc đoạn 5–6 câu, c
 - **Tranh vẽ thật cho cả 108 hình thái**: cắt từ 10 bảng tiến hoá trong tài liệu, tách nền trong suốt, lưu ở `public/pets/{mã}-{cấp}.webp` (bản 320px) và `-s.webp` (128px cho ô nhỏ). Hiệu ứng cảm xúc, hào quang thế thủ, tuyệt chiêu và bóng đen "chưa gặp" vẫn giữ.
 - **Hồ sơ đủ thông tin cho 36 loài**: hình dáng từng cấp, kỹ năng phiêu lưu, vai trò của cả hệ, và truyền thuyết của Bộ Tứ Linh Thú Siêu Hiếm (Phượng Hoàng Lửa, Hươu Thiên Hà, Tiên Đom Đóm, Nghê Thần Hộ Vệ).
 - **Bảo dưỡng rô-bốt hệ Kim**: mỗi ngày lau gỉ, đánh bóng, sạc pin và giải một câu đố logic (dãy số, màu tiếng Anh, số đếm tiếng Anh, hình). Xong một buổi được +2 năng lượng; cứ 3 buổi thêm 1 Bánh Răng Bạc. Đáp án chỉ nằm ở máy chủ.
+
+## Rương Gia Đình (12/2026)
+
+- Nhà có từ 2 bé trở lên: tuần nào **mọi bé** đều mở Rương Kho Báu ít nhất **4 ngày** (thứ Hai – Chủ nhật) thì **mỗi bé tự mở phần của mình, +3 tiền vàng**.
+- Trang Kho Báu hiện thanh tiến độ của từng bạn trong nhà (chỉ tên, ảnh đại diện, số ngày), không xếp hạng, chỉ ghi "Còn chờ: …" để anh chị em nhắc nhau.
+- Nhà chỉ có 1 bé thì thẻ này ẩn đi. Mỗi bé chỉ nhận 1 lần mỗi tuần; sổ tiền vàng ghi "Rương Gia Đình".

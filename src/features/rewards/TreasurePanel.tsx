@@ -7,6 +7,7 @@ import { StarFoxMascot } from "@/components/StarFoxMascot";
 import { OUTFITS } from "@/components/outfits";
 import { CHEST_ODDS, MILESTONES, WEEKLY_COINS, WEEKLY_DAYS_NEEDED, type CoinEntry, type Redemption, type ShopItem } from "@/lib/rewards";
 import { playUiTone } from "@/lib/sound";
+import confetti from "@/lib/effects";
 import { AlbumPanel, type CollectionState } from "@/features/cards/AlbumPanel";
 
 interface WalletState {
@@ -24,6 +25,16 @@ interface WalletState {
   weekDays: number;
   weeklyClaimed: boolean;
   collection: CollectionState;
+  familyWeek?: FamilyWeek;
+}
+
+interface FamilyWeek {
+  members: { id: string; name: string; avatar: string; days: number }[];
+  need: number;
+  coins: number;
+  enoughMembers: boolean;
+  ready: boolean;
+  claimed: boolean;
 }
 
 const STATUS: Record<Redemption["status"], { label: string; cls: string }> = {
@@ -210,6 +221,31 @@ export const TreasurePanel: React.FC<{
         </div>
       </div>
 
+      {/* Rương Gia Đình — chỉ hiện khi nhà có từ 2 bé */}
+      {state.familyWeek?.enoughMembers ? (
+        <FamilyChestCard
+          info={state.familyWeek}
+          myId={session?.member.id}
+          busy={busyId === "family-chest"}
+          onOpen={async () => {
+            if (!session) return;
+            setBusyId("family-chest");
+            setMessage(null);
+            try {
+              const res = await familyApi<{ coins: number }>("openFamilyChest", { token: session.token });
+              playUiTone("correct", soundEnabled);
+              void confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+              setMessage({ text: `👨‍👩‍👧 Rương Gia Đình: +${res.coins} 🪙! Cả nhà mình giỏi quá!`, ok: true });
+              await load();
+            } catch (e) {
+              setMessage({ text: (e as Error).message, ok: false });
+            } finally {
+              setBusyId(null);
+            }
+          }}
+        />
+      ) : null}
+
       {/* Mốc chăm chỉ */}
       <div className="clay-card p-5 sm:p-6">
         <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">🏅 Mốc chăm chỉ</h2>
@@ -372,6 +408,53 @@ export const TreasurePanel: React.FC<{
           </p>
         </div>
       </div>
+    </div>
+  );
+};
+
+/** Thẻ tiến độ Rương Gia Đình: mỗi bé một thanh, không xếp hạng — chỉ cùng nhau về đích */
+const FamilyChestCard: React.FC<{ info: FamilyWeek; myId?: string; busy: boolean; onOpen: () => void }> = ({ info, myId, busy, onOpen }) => {
+  const waiting = info.members.filter((m) => m.days < info.need);
+  return (
+    <div className="clay-card p-5 sm:p-6">
+      <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">👨‍👩‍👧 Rương Gia Đình</h2>
+      <p className="text-sm text-slate-600 dark:text-slate-300">
+        Tuần này mỗi bạn trong nhà mở Rương Kho Báu ít nhất <strong>{info.need} ngày</strong> thì mỗi bạn nhận thêm{" "}
+        <strong>+{info.coins} 🪙</strong>. Nhắc nhau cùng học nhé!
+      </p>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+        {info.members.map((m) => {
+          const done = m.days >= info.need;
+          return (
+            <li key={m.id} className={`flex items-center gap-2 rounded-2xl px-3 py-2 ${done ? "bg-emerald-50 dark:bg-emerald-950/30" : "bg-slate-50 dark:bg-slate-800/60"}`}>
+              <span className="text-2xl" aria-hidden="true">{m.avatar}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                  {m.name}
+                  {m.id === myId ? " (em)" : ""}
+                </p>
+                <div className="mt-1 flex gap-1" aria-label={`${Math.min(m.days, info.need)} trên ${info.need} ngày`}>
+                  {Array.from({ length: info.need }, (_, i) => (
+                    <span key={i} className={`h-2.5 flex-1 rounded-full ${i < m.days ? "bg-emerald-400" : "bg-slate-200 dark:bg-slate-700"}`} />
+                  ))}
+                </div>
+              </div>
+              <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300">{done ? "✅" : `${m.days}/${info.need}`}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {info.claimed ? (
+        <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-900">✅ Em đã nhận Rương Gia Đình tuần này. Tuần sau cả nhà cùng cố gắng tiếp nhé!</p>
+      ) : info.ready ? (
+        <button type="button" disabled={busy} onClick={onOpen} className="clay-btn-gold mt-3 px-5 py-2.5 text-sm">
+          {busy ? "Đang mở…" : `Mở Rương Gia Đình (+${info.coins} 🪙)`}
+        </button>
+      ) : (
+        <p className="mt-3 text-sm font-semibold text-slate-600 dark:text-slate-300">
+          Còn chờ: {waiting.map((m) => m.name).join(", ")}. Tuần mới bắt đầu từ thứ Hai.
+        </p>
+      )}
     </div>
   );
 };

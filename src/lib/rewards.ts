@@ -71,7 +71,7 @@ export interface CoinEntry {
   /** Ngày nhận (YYYY-MM-DD) */
   date: string;
   coins: number;
-  kind: "chest" | "bonus" | "weekly" | "milestone" | "deed";
+  kind: "chest" | "bonus" | "weekly" | "milestone" | "deed" | "family";
   /** Ghi chú của bố mẹ khi thưởng thêm / điều chỉnh */
   note?: string;
   at: number;
@@ -86,6 +86,8 @@ export interface Wallet {
   milestones?: number[];
   /** Các tuần (thứ Hai đầu tuần) đã mở Rương Tuần */
   weeklyClaimed?: string[];
+  /** Các tuần (thứ Hai) đã nhận Rương Gia Đình */
+  familyClaimed?: string[];
   /** Album thẻ: số lượng mỗi thẻ đang có */
   cards?: Record<string, number>;
   /** Thẻ đã trả lời đúng câu đố (phát sáng) */
@@ -196,6 +198,14 @@ export function newlyCompletedAlbums(wallet: Wallet): string[] {
 export const WEEKLY_DAYS_NEEDED = 5;
 export const WEEKLY_COINS = 5;
 export const WEEKLY_XP = 100;
+
+/**
+ * Rương Gia Đình: nhà có từ 2 bé trở lên, tuần nào mọi bé đều mở rương ngày ít nhất 4 ngày
+ * thì mỗi bé nhận thêm 3 tiền vàng — để anh chị em nhắc nhau cùng học.
+ */
+export const FAMILY_CHEST_DAYS = 4;
+export const FAMILY_CHEST_COINS = 3;
+export const FAMILY_CHEST_MIN_MEMBERS = 2;
 
 export interface Milestone {
   days: number;

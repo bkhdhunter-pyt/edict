@@ -5,6 +5,8 @@ import {
   NOT_CONFIGURED_MESSAGE,
   PIN_REGEX,
   type FamilyMember,
+  type FamilyRecord,
+  type KvLike,
   type MemberData,
   clearPinFailures,
   createSession,
@@ -31,6 +33,9 @@ import {
   MAX_WALLET_ENTRIES,
   MILESTONES,
   WEEKLY_COINS,
+  FAMILY_CHEST_COINS,
+  FAMILY_CHEST_DAYS,
+  FAMILY_CHEST_MIN_MEMBERS,
   WEEKLY_DAYS_NEEDED,
   chestDayCount,
   chestDaysThisWeek,
@@ -311,6 +316,27 @@ function rhythmInfo(wallet: Wallet, today: string) {
       stardust: wallet.stardust ?? 0,
       albumsDone: wallet.albumsDone ?? [],
     },
+  };
+}
+
+/** Tiến độ Rương Gia Đình tuần này của cả nhà (chỉ tên, ảnh đại diện và số ngày — không lộ gì khác) */
+async function familyWeekInfo(kv: KvLike, family: FamilyRecord, myWallet: Wallet, myId: string, today: string) {
+  const week = weekStartOf(today);
+  const members = await Promise.all(
+    family.members.map(async (m) => {
+      const w = m.id === myId ? myWallet : await loadWallet(kv, family.code, m.id);
+      return { id: m.id, name: m.name, avatar: m.avatar, days: chestDaysThisWeek(w.entries, today) };
+    })
+  );
+  const enough = members.length >= FAMILY_CHEST_MIN_MEMBERS;
+  return {
+    week,
+    members,
+    need: FAMILY_CHEST_DAYS,
+    coins: FAMILY_CHEST_COINS,
+    enoughMembers: enough,
+    ready: enough && members.every((m) => m.days >= FAMILY_CHEST_DAYS),
+    claimed: (myWallet.familyClaimed ?? []).includes(week),
   };
 }
 
@@ -683,6 +709,34 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         goal: rewards.goals[me.id] ?? null,
         hasParentPin: Boolean(rewards.parentPinHash),
         ...rhythmInfo(wallet, today),
+        familyWeek: await familyWeekInfo(kv, family, wallet, me.id, today),
+      });
+    }
+
+    /* Rương Gia Đình: cả nhà cùng học đủ trong tuần thì mỗi bé tự mở phần của mình */
+    if (action === "openFamilyChest") {
+      const family = await loadFamily(kv, session.code);
+      if (!family || !family.members.some((m) => m.id === session.memberId)) return bad("Không tìm thấy hồ sơ.", 404);
+      const today = todayVn();
+      const wallet = await loadWallet(kv, session.code, session.memberId);
+      const info = await familyWeekInfo(kv, family, wallet, session.memberId, today);
+      if (info.claimed) return bad("Em đã mở Rương Gia Đình tuần này rồi!", 409);
+      if (!info.enoughMembers) return bad("Rương Gia Đình dành cho nhà có từ 2 bé trở lên.", 409);
+      if (!info.ready) {
+        const left = info.members.filter((m) => m.days < FAMILY_CHEST_DAYS).map((m) => m.name);
+        return bad(`Cả nhà cần mỗi bạn học ${FAMILY_CHEST_DAYS} ngày trong tuần. Còn chờ: ${left.join(", ")}.`, 409);
+      }
+      wallet.familyClaimed = [...(wallet.familyClaimed ?? []), info.week].slice(-60);
+      wallet.entries.push({ date: today, coins: FAMILY_CHEST_COINS, kind: "family", note: "Rương Gia Đình", at: Date.now() });
+      wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
+      wallet.earned += FAMILY_CHEST_COINS;
+      await kv.set(walletKey(session.code, session.memberId), wallet);
+      const rewards = await loadRewards(kv, session.code);
+      return NextResponse.json({
+        ok: true,
+        coins: FAMILY_CHEST_COINS,
+        balance: walletBalance(wallet, rewards, session.memberId),
+        familyWeek: { ...info, claimed: true },
       });
     }
 
