@@ -7,6 +7,10 @@ import { buildArenaQuestions, arenaPoints, type ChoiceQuestion } from "@/feature
 import { QuizRunner, type QuizAnswerLog, type QuizResult } from "@/features/lessons/QuizRunner";
 import { lessonGradeFor } from "@/data/lessons";
 import { scrollToSectionSoon } from "@/lib/scroll";
+import { emitBattle } from "@/lib/pets";
+import { findPetLine } from "@/data/companions";
+import { CompanionSprite } from "@/features/pets/CompanionSprite";
+import { BattleStage, sparringPartner, type ArenaCompanion, type BattleHit } from "./BattleStage";
 
 interface ArenaResult {
   pending?: boolean;
@@ -33,7 +37,20 @@ interface ArenaState {
   members: FamilyMemberPublic[];
   daily: Record<string, Record<string, ArenaResult>>;
   duels: DuelView[];
+  companions?: Record<string, ArenaCompanion | null>;
 }
+
+/** Hình nhỏ bạn đồng hành của một bé (thế thủ) cạnh tên trên bảng */
+const MiniCompanion: React.FC<{ c: ArenaCompanion | null | undefined }> = ({ c }) => {
+  const line = c ? findPetLine(c.line) : undefined;
+  if (!c || !line) return null;
+  const stage = (c.stage >= 2 ? 2 : c.stage <= 0 ? 0 : 1) as 0 | 1 | 2;
+  return (
+    <span className="shrink-0" title={c.nickname || line.stages[stage][0]}>
+      <CompanionSprite line={line} stage={stage} mood="fierce" size={40} animate={false} />
+    </span>
+  );
+};
 
 interface ArenaPanelProps {
   session: FamilySession;
@@ -77,6 +94,7 @@ export const ArenaPanel: React.FC<ArenaPanelProps> = ({ session, soundEnabled, x
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [busy, setBusy] = useState(false);
   const [lastResult, setLastResult] = useState<string | null>(null);
+  const [hit, setHit] = useState<BattleHit | null>(null);
   const rewardedRef = useRef(new Set<string>());
   const playRef = useRef<HTMLDivElement>(null);
 
@@ -98,6 +116,13 @@ export const ArenaPanel: React.FC<ArenaPanelProps> = ({ session, soundEnabled, x
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Vào sân thì bạn đồng hành ở góc màn hình cũng thủ thế; rời sân thì thôi
+  useEffect(() => {
+    emitBattle(playing !== null);
+    if (playing === null) setHit(null);
+  }, [playing]);
+  useEffect(() => () => emitBattle(false), []);
 
   const nameOf = useCallback(
     (id: string) => {
@@ -241,13 +266,39 @@ export const ArenaPanel: React.FC<ArenaPanelProps> = ({ session, soundEnabled, x
             </h3>
             <span className="text-xs font-bold text-slate-500">Trả lời đúng: 100 điểm · nhanh dưới 3 giây: +50</span>
           </div>
-          <QuizRunner questions={playing.questions} soundEnabled={soundEnabled} timed onFinish={finish} scoreOf={scoreOf} />
+          <BattleStage
+            me={{ label: `${session.member.avatar} ${session.member.name}`, companion: state?.companions?.[me] ?? null }}
+            foe={
+              playing.mode === "duel"
+                ? (() => {
+                    const otherId = playing.duel.from === me ? playing.duel.to : playing.duel.from;
+                    return { label: nameOf(otherId), companion: state?.companions?.[otherId] ?? null };
+                  })()
+                : { label: "🥋 Bạn tập hôm nay", companion: sparringPartner(`${state?.today ?? ""}:${me}`) }
+            }
+            hit={hit}
+          />
+          <QuizRunner
+            questions={playing.questions}
+            soundEnabled={soundEnabled}
+            timed
+            onFinish={finish}
+            scoreOf={scoreOf}
+            onAnswer={(_q, correct) => setHit((h) => ({ n: (h?.n ?? 0) + 1, correct }))}
+          />
         </div>
       ) : null}
 
       {lastResult ? (
-        <div className="clay-card bg-emerald-50 p-4 text-center font-extrabold text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-100">
-          🎯 {lastResult}
+        <div className="clay-card flex flex-wrap items-center justify-center gap-3 bg-emerald-50 p-4 text-center font-extrabold text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-100">
+          {(() => {
+            const c = state?.companions?.[me];
+            const line = c ? findPetLine(c.line) : undefined;
+            return c && line ? (
+              <CompanionSprite line={line} stage={(c.stage >= 2 ? 2 : c.stage <= 0 ? 0 : 1) as 0 | 1 | 2} mood="victory" size={72} />
+            ) : null;
+          })()}
+          <span>🎯 {lastResult}</span>
         </div>
       ) : null}
 
@@ -258,7 +309,7 @@ export const ArenaPanel: React.FC<ArenaPanelProps> = ({ session, soundEnabled, x
               <Swords className="h-7 w-7 text-violet-500" /> Đấu Trường Gia Đình
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Mỗi ngày 1 lượt Thử thách 10 câu. Bé nào nhiều điểm nhất được cúp 🏆. Muốn so tài trực tiếp thì gửi Thách đấu!
+              Mỗi ngày 1 lượt Thử thách 10 câu. Bé nào nhiều điểm nhất được cúp 🏆. Muốn so tài trực tiếp thì gửi Thách đấu! Bạn đồng hành của em sẽ cùng ra sân: trả lời đúng là bạn ấy tung chiêu.
             </p>
           </div>
           <button
@@ -305,6 +356,7 @@ export const ArenaPanel: React.FC<ArenaPanelProps> = ({ session, soundEnabled, x
                 >
                   <span className="w-6 text-center text-lg">{result ? ["🥇", "🥈", "🥉"][i] ?? i + 1 : "·"}</span>
                   <span className="text-2xl">{member.avatar}</span>
+                  <MiniCompanion c={state?.companions?.[member.id]} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-extrabold text-slate-900 dark:text-white">
                       {member.name}
@@ -348,7 +400,10 @@ export const ArenaPanel: React.FC<ArenaPanelProps> = ({ session, soundEnabled, x
                     onClick={() => void challenge(m.id)}
                     className="clay-btn-ghost px-3 py-2 text-sm font-extrabold text-slate-800 dark:text-slate-100"
                   >
-                    {m.avatar} Thách {m.name}
+                    <span className="inline-flex items-center gap-1">
+                      {m.avatar} Thách {m.name}
+                      <MiniCompanion c={state?.companions?.[m.id]} />
+                    </span>
                   </button>
                 ))}
               </div>

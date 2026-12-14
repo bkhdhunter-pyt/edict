@@ -190,6 +190,14 @@ export function emitMood(signal: MoodSignal): void {
   window.dispatchEvent(new CustomEvent(MOOD_EVENT, { detail: signal }));
 }
 
+/** Bé vào / rời sân thi đấu: bạn đồng hành nổi ở góc màn hình chuyển sang thế chiến đấu */
+export const BATTLE_EVENT = "edict:pet-battle";
+
+export function emitBattle(on: boolean): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(BATTLE_EVENT, { detail: on }));
+}
+
 export function emitPetsChanged(): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(PETS_CHANGED_EVENT));

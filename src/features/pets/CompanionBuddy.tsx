@@ -6,7 +6,7 @@ import { familyApi, type FamilySession } from "@/lib/familyClient";
 import { findPetLine } from "@/data/companions";
 import { visitorFor, type Visitor } from "@/data/visitors";
 import { specialDayFor } from "@/data/specialDays";
-import { MOOD_EVENT, PETS_CHANGED_EVENT, PRAISE_EVENT, type MoodSignal, type PetState, type PraiseDetail } from "@/lib/pets";
+import { BATTLE_EVENT, MOOD_EVENT, PETS_CHANGED_EVENT, PRAISE_EVENT, type MoodSignal, type PetState, type PraiseDetail } from "@/lib/pets";
 import { speakEnglishText } from "@/lib/sound";
 import { CompanionSprite, EggSprite, type PetMood } from "./CompanionSprite";
 
@@ -88,6 +88,9 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
   const moodTimer = useRef<number | undefined>(undefined);
   const bubbleTimer = useRef<number | undefined>(undefined);
   const lastBubbleAt = useRef(0);
+  /** Đang ở sân thi đấu: thế thủ thay cho đứng chơi */
+  const [battle, setBattle] = useState(false);
+  const battleRef = useRef(false);
 
   const refresh = useCallback(async () => {
     if (!session) {
@@ -123,13 +126,32 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
     setMood(m);
     setMoodKey((k) => k + 1);
     window.clearTimeout(moodTimer.current);
-    moodTimer.current = window.setTimeout(() => setMood("idle"), ms);
+    moodTimer.current = window.setTimeout(() => setMood(battleRef.current ? "fierce" : "idle"), ms);
   }, []);
+
+  useEffect(() => {
+    const onBattle = (e: Event) => {
+      const on = (e as CustomEvent<boolean>).detail === true;
+      battleRef.current = on;
+      setBattle(on);
+      setMood(on ? "fierce" : "idle");
+      setMoodKey((k) => k + 1);
+      if (on) say({ en: "Let's battle! I'm ready!", vi: "Vào trận thôi! Tớ sẵn sàng rồi!" }, 3500);
+    };
+    window.addEventListener(BATTLE_EVENT, onBattle);
+    return () => window.removeEventListener(BATTLE_EVENT, onBattle);
+  }, [say]);
 
   // Lắng nghe các sự kiện học tập để đổi biểu cảm
   useEffect(() => {
     const onMood = (e: Event) => {
       const signal = (e as CustomEvent<MoodSignal>).detail;
+      if (battleRef.current) {
+        // Trên sân đấu: đúng thì tung chiêu, sai thì choáng một chút rồi thủ thế lại
+        if (signal === "correct" || signal === "combo") react("attack", 1500);
+        else if (signal === "wrong") react("dizzy", 1300);
+        return;
+      }
       if (signal === "wrong") {
         react("sad", 1200);
         window.setTimeout(() => react("determined", 1800), 1200);
@@ -199,7 +221,7 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
   };
 
   const night = new Date().getHours() >= 21 || new Date().getHours() < 6;
-  const shownMood: PetMood = mood === "idle" && night ? "sleepy" : mood;
+  const shownMood: PetMood = mood === "idle" && night && !battle ? "sleepy" : mood;
 
   const meetVisitor = async () => {
     if (!visitor) return;

@@ -27,6 +27,7 @@ import type { LearnerProgress } from "@/types/app";
 import { playUiTone, speakEnglishText } from "@/lib/sound";
 import { CompanionSprite, EggSprite, type PetMood } from "./CompanionSprite";
 import { PetCeremony } from "./PetCeremony";
+import { PetProfileCard, useAttackCombo } from "./PetProfileCard";
 
 interface View {
   pets: PetState;
@@ -49,6 +50,8 @@ export const PetsPanel: React.FC<{
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [ceremony, setCeremony] = useState<{ kind: "hatch" | "evolve"; line: PetLine; stage: 0 | 1 | 2 } | null>(null);
   const [petMood, setPetMood] = useState<PetMood>("idle");
+  const [profile, setProfile] = useState<{ line: PetLine; stage: 0 | 1 | 2; nickname?: string } | null>(null);
+  const combo = useAttackCombo(soundEnabled);
 
   const call = useCallback(
     async <T extends View>(action: string, payload: Record<string, unknown> = {}): Promise<T | null> => {
@@ -139,12 +142,34 @@ export const PetsPanel: React.FC<{
                   window.setTimeout(() => setPetMood("idle"), 2200);
                 }}
               >
-                <CompanionSprite key={petMood} line={activeLine} stage={active.stage} mood={petMood} size={190} />
+                <CompanionSprite
+                  key={combo.mood !== "idle" ? `c-${combo.mood}` : petMood}
+                  line={activeLine}
+                  stage={active.stage}
+                  mood={combo.mood !== "idle" ? combo.mood : petMood}
+                  size={190}
+                />
               </button>
             ) : pets.eggs[0] ? (
               <EggSprite progress={(studyDays - pets.eggs[0].startDays) / pets.eggs[0].needDays} size={170} />
             ) : null}
-            {active ? <p className="mt-1 text-[11px] font-bold text-slate-400">Bấm để vuốt ve 💕</p> : null}
+            {active && activeLine ? (
+              <>
+                <p className="mt-1 text-[11px] font-bold text-slate-400">Bấm để vuốt ve 💕</p>
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
+                  <button type="button" onClick={() => combo.play(activeLine)} className="clay-btn-primary px-3 py-1.5 text-xs">
+                    ⚔️ Ra đòn
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProfile({ line: activeLine, stage: active.stage, nickname: active.nickname })}
+                    className="clay-btn-ghost px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200"
+                  >
+                    📋 Hồ sơ
+                  </button>
+                </div>
+              </>
+            ) : null}
           </div>
 
           <div className="min-w-0">
@@ -279,20 +304,32 @@ export const PetsPanel: React.FC<{
               if (!line) return null;
               const isActive = c.id === active?.id;
               return (
-                <button
+                <div
                   key={c.id}
-                  type="button"
-                  disabled={busy || isActive}
-                  onClick={() => void call("petSetActive", { id: c.id }).then(() => emitPetsChanged())}
                   className={`flex flex-col items-center rounded-3xl border-2 p-2 ${isActive ? "border-sky-400 bg-sky-50 dark:bg-sky-950/30" : "border-transparent bg-slate-50 hover:border-sky-200 dark:bg-slate-800/60"}`}
                 >
-                  <CompanionSprite line={line} stage={c.stage} size={90} mood={isActive ? "happy" : "idle"} animate={isActive} />
-                  <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{petName(c, line)}</span>
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    {ELEMENT_INFO[line.element].emoji} {STAGE_VI[c.stage]}
-                  </span>
-                  {isActive ? <span className="text-[11px] font-extrabold text-sky-600">Đang đi cùng</span> : null}
-                </button>
+                  <button
+                    type="button"
+                    disabled={busy || isActive}
+                    onClick={() => void call("petSetActive", { id: c.id }).then(() => emitPetsChanged())}
+                    className="flex flex-col items-center"
+                    aria-label={isActive ? `${petName(c, line)} đang đi cùng` : `Chọn ${petName(c, line)} đi cùng`}
+                  >
+                    <CompanionSprite line={line} stage={c.stage} size={90} mood={isActive ? "happy" : "idle"} animate={isActive} />
+                    <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{petName(c, line)}</span>
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {ELEMENT_INFO[line.element].emoji} {STAGE_VI[c.stage]}
+                    </span>
+                    {isActive ? <span className="text-[11px] font-extrabold text-sky-600">Đang đi cùng</span> : null}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProfile({ line, stage: c.stage, nickname: c.nickname })}
+                    className="mt-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold text-violet-700 hover:bg-violet-100 dark:text-violet-300"
+                  >
+                    📋 Hồ sơ
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -332,16 +369,23 @@ export const PetsPanel: React.FC<{
         <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
           📖 Sổ tay Bạn Đồng Hành · {formsSeen}/{PET_LINES.length * 3}
         </h3>
-        <p className="text-xs text-slate-500">Mỗi loài có 3 dạng. Gặp được dạng nào, sổ tay mở dạng đó.</p>
+        <p className="text-xs text-slate-500">Mỗi loài có 3 dạng. Gặp được dạng nào, sổ tay mở dạng đó — bấm vào để xem hồ sơ và tuyệt chiêu.</p>
         <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-9">
           {PET_LINES.flatMap((line) =>
             ([0, 1, 2] as const).map((st) => {
               const known = (seen.get(line.id) ?? -1) >= st;
               return (
-                <div key={`${line.id}-${st}`} className="flex flex-col items-center rounded-2xl bg-slate-50 p-1 text-center dark:bg-slate-800/60" title={known ? `${line.stages[st][0]} · ${line.stages[st][1]}` : "Chưa gặp"}>
+                <button
+                  key={`${line.id}-${st}`}
+                  type="button"
+                  disabled={!known}
+                  onClick={() => setProfile({ line, stage: st })}
+                  className="flex flex-col items-center rounded-2xl bg-slate-50 p-1 text-center enabled:hover:bg-sky-50 dark:bg-slate-800/60"
+                  title={known ? `${line.stages[st][0]} · ${line.stages[st][1]} — bấm để xem hồ sơ` : "Chưa gặp"}
+                >
                   <CompanionSprite line={line} stage={st} size={64} silhouette={!known} animate={false} />
                   <span className="w-full truncate text-[10px] font-bold text-slate-600 dark:text-slate-300">{known ? line.stages[st][1] : "???"}</span>
-                </div>
+                </button>
               );
             })
           )}
@@ -358,9 +402,22 @@ export const PetsPanel: React.FC<{
           </li>
           <li>Từ bạn thứ hai: vượt qua 10 thử thách học tập để nhận trứng mới (nở sau 3 ngày học).</li>
           <li>Tỉ lệ nở: Thường gặp 70% · Hiếm 25% · Siêu hiếm 5%. Trứng ưu tiên loài em chưa có.</li>
+          <li>Có 10 hệ. Năm hệ Kim – Lá (Mộc) – Nước (Thuỷ) – Lửa (Hoả) – Đất (Thổ) khắc nhau theo vòng Ngũ hành; xem hồ sơ để biết bạn mình có lợi thế trước hệ nào.</li>
+          <li>Khi em vào Đấu Trường, bạn đồng hành vào thế thủ: em trả lời đúng là bạn ấy tung chiêu!</li>
           <li>Bạn đồng hành không bao giờ đói, ốm hay bỏ đi — nghỉ học vài hôm cũng không sao cả.</li>
         </ul>
       </details>
+
+      {profile ? (
+        <PetProfileCard
+          line={profile.line}
+          stage={profile.stage}
+          maxSeenStage={seen.get(profile.line.id) ?? profile.stage}
+          nickname={profile.nickname}
+          soundEnabled={soundEnabled}
+          onClose={() => setProfile(null)}
+        />
+      ) : null}
 
       {ceremony ? (
         <PetCeremony kind={ceremony.kind} line={ceremony.line} toStage={ceremony.stage} soundEnabled={soundEnabled} onClose={() => setCeremony(null)} />

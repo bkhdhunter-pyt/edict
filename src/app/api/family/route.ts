@@ -509,11 +509,22 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           })
         )
       ).filter(Boolean);
+      // Bạn đồng hành đang đi cùng của từng bé (để vào thế thi đấu trên sân)
+      const companions: Record<string, { line: string; stage: number; nickname?: string } | null> = {};
+      await Promise.all(
+        family.members.map(async (m) => {
+          const w = await kv.get<Wallet>(walletKey(session.code, m.id));
+          const list = w?.pets?.companions ?? [];
+          const c = list.find((x) => x.id === w?.pets?.activeId) ?? list[0];
+          companions[m.id] = c ? { line: c.line, stage: c.stage, ...(c.nickname ? { nickname: c.nickname } : {}) } : null;
+        })
+      );
       return NextResponse.json({
         today,
         members: family.members.map(publicMember),
         daily,
         duels,
+        companions,
       });
     }
 
@@ -735,7 +746,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       wallet.lastCard = { ...weeklyDrop, date: today, source: "weekly" };
       feedPets(wallet, 2);
       if (wallet.pets) {
-        const el = activeElement(wallet) ?? (Object.keys(ELEMENT_INFO) as PetElement[])[Math.floor(Math.random() * 8)];
+        const el = activeElement(wallet) ?? (Object.keys(ELEMENT_INFO) as PetElement[])[Math.floor(Math.random() * Object.keys(ELEMENT_INFO).length)];
         wallet.pets.crystals[el] = (wallet.pets.crystals[el] ?? 0) + 1;
       }
       await kv.set(walletKey(session.code, session.memberId), wallet);
