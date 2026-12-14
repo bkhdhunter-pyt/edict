@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import confetti from "canvas-confetti";
+import confetti from "@/lib/effects";
 import { Loader2, X } from "lucide-react";
 import { familyApi, type FamilySession } from "@/lib/familyClient";
 import {

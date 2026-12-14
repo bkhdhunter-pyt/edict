@@ -14,6 +14,8 @@ interface ChildRow extends FamilyMemberPublic {
   lastStudyDate: string;
   lastActiveDate: string;
   arenaDays7: number;
+  /** Số lần nghỉ giải lao đủ giờ trong 7 ngày */
+  rests7?: number;
   report: ChildReport;
 }
 
@@ -201,7 +203,11 @@ const ChildCard: React.FC<{ child: ChildRow }> = ({ child }) => {
         <Tile label="XP 7 ngày" value={String(r.xp7)} />
         <Tile label="Unit hoàn thành" value={`${r.unitsDone}`} sub={`đã bắt đầu ${r.unitsStarted}`} />
         <Tile label="Thi đấu (7 ngày)" value={`${child.arenaDays7} ngày`} />
-        <Tile label="Phút học hôm nay" value={`${r.minutesToday ?? 0}`} sub={`7 ngày: ${r.minutes7 ?? 0} phút`} />
+        <Tile
+          label="Phút học hôm nay"
+          value={`${r.minutesToday ?? 0}`}
+          sub={`7 ngày: ${r.minutes7 ?? 0} phút · nghỉ đúng giờ ${child.rests7 ?? 0} lần`}
+        />
       </div>
 
       <p className="mt-4 text-xs font-extrabold uppercase tracking-wider text-slate-500">XP mỗi ngày (14 ngày)</p>

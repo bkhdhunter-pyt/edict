@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import confetti from "canvas-confetti";
+import confetti from "@/lib/effects";
 import { Volume2 } from "lucide-react";
 import { STORIES, STORY_XP, type Story, type StoryChoice } from "@/data/stories";
 import { playMilestoneFanfare, playUiTone, speakEnglishText } from "@/lib/sound";

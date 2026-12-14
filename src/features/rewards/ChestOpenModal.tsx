@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import confetti from "canvas-confetti";
+import confetti, { vibrate } from "@/lib/effects";
 import { X } from "lucide-react";
 import { playChestCoinsSound, playChestShakeSound, playMilestoneFanfare } from "@/lib/sound";
 import { OUTFITS } from "@/components/outfits";
@@ -68,6 +68,7 @@ export const ChestOpenModal: React.FC<{
     setPhase("open");
     const coins = result.coins ?? 0;
     playChestCoinsSound(Math.max(1, coins), soundEnabled);
+    vibrate(coins >= 5 ? [60, 40, 60, 40, 120] : [50, 30, 80]);
     const dropped = result.card ? findCard(result.card.id) : undefined;
     if (result.milestones?.length || (dropped && (dropped.rarity === "epic" || dropped.rarity === "legendary"))) {
       window.setTimeout(() => playMilestoneFanfare(soundEnabled), 1400);

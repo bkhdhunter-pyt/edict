@@ -103,6 +103,24 @@ export const StudyTimeGuard: React.FC<{
   const stateRef = useRef<TimeState | null>(null);
   const syncedRef = useRef(syncedMinutesToday);
   syncedRef.current = syncedMinutesToday;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const [restToast, setRestToast] = useState<string | null>(null);
+
+  /** Nghỉ đủ giờ (không nhờ bố mẹ mở sớm) thì được +1 bụi sao "Biết nghỉ ngơi" */
+  const claimRest = useCallback(async () => {
+    const s = sessionRef.current;
+    if (!s) return;
+    try {
+      const res = await familyApi<{ ok?: boolean; gained?: number }>("restReward", { token: s.token });
+      if (res.ok) {
+        setRestToast(`🌿 Biết nghỉ ngơi! +${res.gained ?? 1} ✨ bụi sao`);
+        window.setTimeout(() => setRestToast(null), 6000);
+      }
+    } catch {
+      // đủ lượt hôm nay hoặc mất mạng thì thôi
+    }
+  }, []);
 
   const commit = useCallback(
     (next: TimeState) => {
@@ -158,6 +176,7 @@ export const StudyTimeGuard: React.FC<{
       const onBreak = cur.breakUntil !== null && cur.breakUntil > t;
       if (cur.breakUntil !== null && !onBreak) {
         cur = { ...cur, breakUntil: null, sinceBreakSec: 0, warned: false };
+        void claimRest();
       }
       const dailyCap = Math.min(MAX_DAILY_MINUTES, limits.dailyMinutes + cur.extraMinutes) * 60;
       const bedtime = isBedtime(limits, new Date(t)) && !(cur.bedtimeOverrideUntil && cur.bedtimeOverrideUntil > t);
@@ -179,7 +198,7 @@ export const StudyTimeGuard: React.FC<{
       if (cur !== stateRef.current) commit(cur);
     }, TICK_SEC * 1000);
     return () => window.clearInterval(id);
-  }, [commit, limits, onMinutes, soundEnabled]);
+  }, [commit, limits, onMinutes, soundEnabled, claimRest]);
 
   // Đang nghỉ thì đồng hồ đếm ngược chạy từng giây
   const breakUntil = state?.breakUntil ?? null;
@@ -209,6 +228,14 @@ export const StudyTimeGuard: React.FC<{
 
   return (
     <>
+      {restToast ? (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-extrabold text-emerald-900 shadow-lg dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100"
+        >
+          {restToast}
+        </div>
+      ) : null}
       {showWarn ? (
         <div
           role="status"

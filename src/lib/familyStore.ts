@@ -32,6 +32,20 @@ interface KvLike {
   set(key: string, value: unknown, ttlSeconds?: number): Promise<void>;
   incr(key: string, ttlSeconds: number): Promise<number>;
   del(key: string): Promise<void>;
+  /** Hash: ghi một trường (giá trị là chuỗi JSON) */
+  hset(key: string, field: string, value: string): Promise<void>;
+  hgetall(key: string): Promise<Record<string, string>>;
+  hdel(key: string, fields: string[]): Promise<void>;
+  expire(key: string, ttlSeconds: number): Promise<void>;
+  /** Liệt kê khoá theo tiền tố (chỉ dùng cho trang quản trị) */
+  keysWithPrefix(prefix: string, limit: number): Promise<string[]>;
+}
+
+/** Upstash tự giải mã JSON khi đọc hash; đưa mọi giá trị về chuỗi JSON cho thống nhất */
+function hashToStrings(raw: Record<string, unknown> | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw ?? {})) out[k] = typeof v === "string" ? v : JSON.stringify(v);
+  return out;
 }
 
 function createRedisKv(): KvLike | null {
@@ -53,6 +67,26 @@ function createRedisKv(): KvLike | null {
     },
     del: async (key) => {
       await redis.del(key);
+    },
+    hset: async (key, field, value) => {
+      await redis.hset(key, { [field]: value });
+    },
+    hgetall: async (key) => hashToStrings(await redis.hgetall<Record<string, unknown>>(key)),
+    hdel: async (key, fields) => {
+      if (fields.length) await redis.hdel(key, ...fields);
+    },
+    expire: async (key, ttl) => {
+      await redis.expire(key, ttl);
+    },
+    keysWithPrefix: async (prefix, limit) => {
+      const found: string[] = [];
+      let cursor: string | number = 0;
+      do {
+        const [next, keys]: [string | number, string[]] = await redis.scan(cursor, { match: `${prefix}*`, count: 500 });
+        found.push(...keys);
+        cursor = next;
+      } while (String(cursor) !== "0" && found.length < limit);
+      return found.slice(0, limit);
     },
   };
 }
@@ -83,12 +117,31 @@ function createMemoryKv(): KvLike {
     del: async (key) => {
       mem.delete(key);
     },
+    hset: async (key, field, value) => {
+      const h = (read(key) as Record<string, string> | null) ?? {};
+      h[field] = value;
+      mem.set(key, { v: h, exp: mem.get(key)?.exp });
+    },
+    hgetall: async (key) => ({ ...((read(key) as Record<string, string> | null) ?? {}) }),
+    hdel: async (key, fields) => {
+      const h = read(key) as Record<string, string> | null;
+      if (!h) return;
+      for (const f of fields) delete h[f];
+    },
+    expire: async (key, ttl) => {
+      const item = mem.get(key);
+      if (item) item.exp = Date.now() + ttl * 1000;
+    },
+    keysWithPrefix: async (prefix, limit) =>
+      [...mem.keys()].filter((k) => k.startsWith(prefix) && read(k) !== null).slice(0, limit),
   };
 }
 
 let kvInstance: KvLike | null | undefined;
 
 /** Trả về null nếu đang chạy trên Vercel mà chưa gắn Redis */
+export type { KvLike };
+
 export function getKv(): KvLike | null {
   if (kvInstance !== undefined) return kvInstance;
   const redis = createRedisKv();

@@ -98,6 +98,8 @@ export interface Wallet {
   pets?: PetState;
   /** Những ngày đã gặp Vị khách lạ (giữ 40 ngày) */
   visitorDays?: string[];
+  /** Số lần nghỉ giải lao đủ giờ theo ngày (giữ 30 ngày) */
+  restDays?: Record<string, number>;
   /** Mảnh thẻ Trái tim vàng đang có (đủ 3 mảnh ghép thành 1 thẻ) */
   heartPieces?: number;
   /** Thẻ nhận được ở lần mở rương gần nhất (mở lại trong ngày vẫn thấy) */
@@ -295,6 +297,8 @@ export interface FamilyRewards {
   deeds?: DeedRecord[];
   /** Số lá trên Cây Yêu Thương = tổng việc tốt đã được xác nhận */
   treeLeaves?: number;
+  /** Bố mẹ tắt vị khách lạ + lời chào ngày đặc biệt */
+  surprisesOff?: boolean;
   items: ShopItem[];
   redemptions: Redemption[];
   limits: Record<string, StudyLimits>;

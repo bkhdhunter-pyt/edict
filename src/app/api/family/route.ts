@@ -82,6 +82,7 @@ import { buildChildReport } from "@/lib/familyReport";
 
 const MAX_MEMBERS = 8;
 const MAX_FAILS = 5;
+const MAX_REST_REWARDS = 3;
 const MAX_BODY_BYTES = 1_500_000;
 
 type Body = Record<string, unknown>;
@@ -221,6 +222,7 @@ async function loadRewards(kv: NonNullable<ReturnType<typeof getKv>>, code: stri
     goals: r.goals ?? {},
     deeds: Array.isArray(r.deeds) ? r.deeds : [],
     treeLeaves: r.treeLeaves ?? 0,
+    surprisesOff: r.surprisesOff === true,
   };
 }
 
@@ -524,6 +526,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const children = await Promise.all(
         family.members.map(async (m) => {
           const data = await kv.get<MemberData>(memberDataKey(session.code, m.id));
+          const wallet = await loadWallet(kv, session.code, m.id);
+          const rests7 = week.reduce((sum, d) => sum + (wallet.restDays?.[d] ?? 0), 0);
           const arenaDays = (
             await Promise.all(week.map((d) => kv.get<ArenaResult>(dailyKey(session.code, d, m.id))))
           ).filter((r) => r && !r.pending).length;
@@ -536,6 +540,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
                 : "",
             updatedAt: data?.updatedAt ?? 0,
             arenaDays7: arenaDays,
+            rests7,
             report: buildChildReport(data?.progress, today),
           };
         })
@@ -854,9 +859,23 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     /* Vị khách lạ: +1 bụi sao, mỗi ngày tối đa 1 lần */
+    /* Nghỉ giải lao đủ giờ: +1 bụi sao, tối đa 3 lần/ngày */
+    if (action === "restReward") {
+      const today = todayVn();
+      const wallet = await loadWallet(kv, session.code, session.memberId);
+      const days = { ...(wallet.restDays ?? {}) };
+      if ((days[today] ?? 0) >= MAX_REST_REWARDS) return bad("Hôm nay em đã nhận đủ thưởng nghỉ ngơi rồi.", 409);
+      days[today] = (days[today] ?? 0) + 1;
+      wallet.restDays = Object.fromEntries(Object.entries(days).sort(([a], [b]) => a.localeCompare(b)).slice(-30));
+      wallet.stardust = (wallet.stardust ?? 0) + 1;
+      await kv.set(walletKey(session.code, session.memberId), wallet);
+      return NextResponse.json({ ok: true, gained: 1, stardust: wallet.stardust });
+    }
+
     if (action === "visitorClaim") {
       const today = todayVn();
       if (!visitorFor(session.code, session.memberId, today)) return bad("Hôm nay chưa có vị khách nào ghé.");
+      if ((await loadRewards(kv, session.code)).surprisesOff) return bad("Bố mẹ đã tắt vị khách lạ.");
       const wallet = await loadWallet(kv, session.code, session.memberId);
       if ((wallet.visitorDays ?? []).includes(today)) return NextResponse.json({ already: true, stardust: wallet.stardust ?? 0 });
       wallet.visitorDays = [...(wallet.visitorDays ?? []), today].slice(-40);
@@ -877,7 +896,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ ...petView(wallet), ...extra });
       };
 
-      if (action === "petState") return save();
+      if (action === "petState") return save({ surprisesOff: (await loadRewards(kv, session.code)).surprisesOff === true });
 
       if (action === "petHatch") {
         const egg = pets.eggs.find((e) => e.id === body.eggId);
@@ -1070,8 +1089,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           redemptions: rewards.redemptions.slice(-100),
           deeds: (rewards.deeds ?? []).slice(-60),
           treeLeaves: rewards.treeLeaves ?? 0,
+          surprisesOff: rewards.surprisesOff === true,
           children,
         });
+      }
+
+      if (action === "parentSetSurprises") {
+        rewards.surprisesOff = body.on === false;
+        await kv.set(rewardsKey(session.code), rewards);
+        return NextResponse.json({ surprisesOff: rewards.surprisesOff });
       }
 
       if (action === "parentSaveItems") {

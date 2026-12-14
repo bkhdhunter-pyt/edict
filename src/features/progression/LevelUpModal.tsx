@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import confetti from "canvas-confetti";
+import confetti from "@/lib/effects";
 import { Award, Sparkles, Volume2, X } from "lucide-react";
 import StarFoxMascot from "@/components/StarFoxMascot";
 import { getRankTitleForLevel } from "@/features/progression/xpEngine";

@@ -27,6 +27,7 @@ interface ParentState {
   redemptions: Redemption[];
   deeds?: DeedRecord[];
   treeLeaves?: number;
+  surprisesOff?: boolean;
   children: ChildWallet[];
 }
 
@@ -300,6 +301,31 @@ export const ParentRewardsSection: React.FC<{ session: FamilySession }> = ({ ses
           })}
         </ul>
       )}
+
+      {/* Bất ngờ nhỏ: vị khách lạ, lời chào ngày đặc biệt */}
+      <h4 className="mt-6 text-sm font-extrabold uppercase tracking-wider text-slate-500">Bất ngờ nhỏ</h4>
+      <label className="mt-2 flex items-start gap-2 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4"
+          checked={!state.surprisesOff}
+          disabled={busy}
+          onChange={async (e) => {
+            const on = e.target.checked;
+            if (await call("parentSetSurprises", { on })) {
+              setState({ ...state, surprisesOff: !on });
+              setMsg({ text: on ? "Đã bật lại vị khách lạ và lời chào ngày đặc biệt." : "Đã tắt vị khách lạ và lời chào ngày đặc biệt.", ok: true });
+            }
+          }}
+        />
+        <span>
+          <strong>Vị khách lạ & lời chào ngày đặc biệt</strong>
+          <br />
+          <span className="text-xs text-slate-500">
+            Thỉnh thoảng một con vật ghé kể chuyện (+1 bụi sao), và Cáo Sao chào các ngày lễ. Tắt nếu con dễ bị phân tâm.
+          </span>
+        </span>
+      </label>
 
       {/* Từng bé: ví + giờ học */}
       <h4 className="mt-6 text-sm font-extrabold uppercase tracking-wider text-slate-500">Ví tiền vàng & giờ học của từng con</h4>

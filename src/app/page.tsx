@@ -91,6 +91,7 @@ import { FamilyGate } from "@/features/family/FamilyGate";
 import { LeaderboardPanel } from "@/features/family/LeaderboardPanel";
 import { ParentPanel } from "@/features/family/ParentPanel";
 import { StudyTimeGuard } from "@/features/wellbeing/StudyTimeGuard";
+import { PresencePing } from "@/features/presence/PresencePing";
 import {
   MILESTONES,
   WEEKLY_XP,
@@ -129,7 +130,7 @@ import {
   getWordOfDay,
   isAllQuestsDone,
 } from "@/features/quests/dailyQuest";
-import confetti from "canvas-confetti";
+import confetti, { EFFECTS_CHANGED, isLightEffects, setLightEffects } from "@/lib/effects";
 
 const FlashcardDeck3D = dynamic(
   () => import("@/features/flashcards/FlashcardDeck3D"),
@@ -196,6 +197,13 @@ type NavTab =
 
 export default function HomePage(): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<NavTab>("dictionary");
+  const [lightEffects, setLightEffectsState] = useState(false);
+  useEffect(() => {
+    const sync = () => setLightEffectsState(isLightEffects());
+    sync();
+    window.addEventListener(EFFECTS_CHANGED, sync);
+    return () => window.removeEventListener(EFFECTS_CHANGED, sync);
+  }, []);
   const [progress, setProgress] = useState<LearnerProgress>(getDefaultProgress);
   const [savedWords, setSavedWords] = useState<SavedWordItem[]>([]);
   const [customApiKey, setCustomApiKey] = useState("");
@@ -1093,6 +1101,19 @@ export default function HomePage(): React.JSX.Element {
             {/* Bật / Tắt Âm Thanh */}
             <button
               type="button"
+              onClick={() => setLightEffects(!lightEffects)}
+              aria-label={lightEffects ? "Bật lại hiệu ứng đầy đủ" : "Chuyển sang hiệu ứng nhẹ"}
+              title={
+                lightEffects
+                  ? "Hiệu ứng NHẸ: ít pháo giấy, không rung máy"
+                  : "Hiệu ứng ĐẦY ĐỦ: pháo giấy, rung nhẹ khi mở rương"
+              }
+              className="clay-btn-ghost flex h-10 w-10 items-center justify-center text-slate-700 dark:text-slate-200"
+            >
+              <Sparkles className={`h-4 w-4 ${lightEffects ? "text-slate-400" : "text-amber-500"}`} />
+            </button>
+            <button
+              type="button"
               onClick={toggleSound}
               aria-label={
                 progress.soundEnabled ? "Tắt hiệu ứng âm thanh" : "Bật hiệu ứng âm thanh"
@@ -1429,6 +1450,8 @@ export default function HomePage(): React.JSX.Element {
         syncedMinutesToday={progress.studyMinutes?.[getTodayIso()] ?? 0}
         onMinutes={handleStudyMinutes}
       />
+
+      <PresencePing token={session?.token} tab={activeTab} />
 
       <CompanionBuddy key={session?.member.id ?? "guest"} session={session} soundEnabled={progress.soundEnabled} />
 

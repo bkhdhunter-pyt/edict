@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import confetti from "canvas-confetti";
+import confetti from "@/lib/effects";
 import { ELEMENT_INFO, type PetLine } from "@/data/companions";
 import { playChestShakeSound, playMilestoneFanfare, speakEnglishText } from "@/lib/sound";
 import { CompanionSprite, EggSprite } from "./CompanionSprite";

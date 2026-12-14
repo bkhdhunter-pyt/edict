@@ -187,6 +187,7 @@ Lớp 3–5 đọc 3 câu đơn giản; lớp 6–9 đọc đoạn 5–6 câu, c
 | **3. Album thẻ** | 6 album đầu (~80 thẻ song ngữ), bụi sao, lật thẻ 3D | Lớn (phần lớn là soạn nội dung) |
 | **4. Nội dung liên môn** | Lịch chủ đề tuần (~50 thẻ đọc/khối), việc tốt + Cây Yêu Thương, nhật ký biết ơn | Lớn |
 | **5. Bất ngờ & mùa lễ** | Vị khách lạ, trứng thú cưng, album Tết/Trung thu, truyện chọn lối đi | Vừa, làm dần |
+| **6. Quản trị & hoàn thiện** | Trang quản trị cho chủ web, thưởng "Biết nghỉ ngơi", hiệu ứng nhẹ + rung, bố mẹ tắt bất ngờ | Vừa |
 
 ## 10. Những điều cố ý KHÔNG làm
 - Không bán gì bằng tiền thật, không quảng cáo.
@@ -206,3 +207,16 @@ Lớp 3–5 đọc 3 câu đơn giản; lớp 6–9 đọc đoạn 5–6 câu, c
 - **Ngày đặc biệt**: Thứ Sáu bụi sao (nhân đôi), Ngày Trái Đất, Quốc tế Thiếu nhi, Ngày Động vật… với lời chào riêng.
 - **Album theo mùa**: Tết Nguyên Đán, Tết Trung thu, Mùa đông diệu kỳ (8 thẻ mỗi album), chỉ rơi ra và đổi được trong mùa.
 - **Cáo Sao và những lựa chọn**: 5 truyện chọn lối, không bao giờ thua; chọn tử tế ở mọi bước mở Kết thúc vàng (+25 XP).
+
+## Đã làm ở giai đoạn 6 (12/2026)
+
+- **Trang quản trị `/admin`** (chỉ đọc, dành cho chủ web):
+  - Đăng nhập bằng biến môi trường `ADMIN_USERNAME` (mặc định `admin`) và `ADMIN_PASSWORD` (ít nhất 10 ký tự). Chưa đặt mật khẩu thì trang bị khoá. Sai 5 lần bị khoá 15 phút; phiên đăng nhập 8 giờ.
+  - Số người đang dùng web (hoạt động trong 5 phút gần nhất), tách bé đã đăng nhập và khách; tab đang mở.
+  - Biểu đồ người dùng mỗi ngày (30 ngày), tổng số gia đình/bé, bé học trong 7 ngày, bé mới, tổng phút học.
+  - Bảng tất cả các bé: tìm theo tên/mã gia đình, sắp xếp, lọc đang online. Bấm vào để xem chi tiết: cấp, XP, chuỗi, phút học, điểm từng phần bài học, hoạt động, kho báu, bạn đồng hành, huy hiệu.
+  - Không hiển thị mã PIN, nội dung nhật ký biết ơn hay câu bé viết. Nhịp tim chỉ lưu mã gia đình + mã hồ sơ + thời điểm, không lưu IP.
+- **Biết nghỉ ngơi**: nghỉ giải lao đủ giờ (không nhờ bố mẹ mở sớm) được +1 bụi sao, tối đa 3 lần/ngày. Báo cáo phụ huynh có số lần nghỉ đúng giờ trong 7 ngày.
+- **Hiệu ứng nhẹ** (nút ✨ trên thanh đầu trang): ít pháo giấy, không rung. Chế độ đầy đủ rung nhẹ điện thoại khi mở rương.
+- **Bố mẹ tắt bất ngờ**: Góc Phụ huynh có công tắc tắt vị khách lạ và lời chào ngày đặc biệt.
+

@@ -83,6 +83,8 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const [hidden, setHidden] = useState(false);
   const [visitor, setVisitor] = useState<Visitor | null>(null);
+  /** null = chưa biết (đang tải); true = bố mẹ tắt vị khách lạ + lời chào ngày lễ */
+  const [surprisesOff, setSurprisesOff] = useState<boolean | null>(null);
   const moodTimer = useRef<number | undefined>(undefined);
   const bubbleTimer = useRef<number | undefined>(undefined);
   const lastBubbleAt = useRef(0);
@@ -93,9 +95,10 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
       return;
     }
     try {
-      const res = await familyApi<{ pets: PetState; studyDays: number }>("petState", { token: session.token });
+      const res = await familyApi<{ pets: PetState; studyDays: number; surprisesOff?: boolean }>("petState", { token: session.token });
       setPets(res.pets);
       setStudyDays(res.studyDays);
+      setSurprisesOff(res.surprisesOff === true);
     } catch {
       // Mất mạng thì thôi, bạn đồng hành vẫn ở nhà
     }
@@ -148,7 +151,7 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
 
   // Ngày đặc biệt + vị khách lạ
   useEffect(() => {
-    if (!session) {
+    if (!session || surprisesOff !== false) {
       setVisitor(null);
       return;
     }
@@ -167,7 +170,7 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
       }, 1500);
       return () => window.clearTimeout(t);
     }
-  }, [session, react, say]);
+  }, [session, surprisesOff, react, say]);
 
   if (!session || !pets) return null;
   const active = pets.companions.find((c) => c.id === pets.activeId) ?? pets.companions[0];
