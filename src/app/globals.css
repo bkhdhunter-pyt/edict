@@ -272,6 +272,40 @@ h4,
 .animate-card-drop {
   animation: cardDrop 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) both;
 }
+/* ---------- Bạn đồng hành ---------- */
+.pet-anim { transform-origin: 50% 92%; overflow: visible; }
+.pet-anim-idle { animation: petFloat 3s ease-in-out infinite; }
+.pet-anim-happy { animation: petHop 0.55s ease-in-out 3; }
+.pet-anim-excited { animation: petBounce 0.45s ease-in-out 5; }
+.pet-anim-love { animation: petBeat 0.8s ease-in-out 3; }
+.pet-anim-sad { animation: petShake 0.5s ease-in-out 2; }
+.pet-anim-sleepy { animation: petSway 3.6s ease-in-out infinite; }
+.pet-anim-determined { animation: petBeat 0.6s ease-in-out 3; }
+.pet-blink { transform-box: fill-box; transform-origin: center; animation: petBlink 4.5s infinite; }
+.pet-wings { transform-box: fill-box; transform-origin: center; animation: petFlap 1.4s ease-in-out infinite; }
+.pet-egg { animation: petFloat 3.4s ease-in-out infinite; transform-origin: 50% 90%; }
+.pet-egg-ready { animation: petWobble 1s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes petFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes petHop { 0%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(0) scale(1.08, 0.92); } 60% { transform: translateY(-14px) scale(0.95, 1.05); } }
+@keyframes petBounce { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-10px) rotate(-6deg); } 75% { transform: translateY(-10px) rotate(6deg); } }
+@keyframes petBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes petShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes petSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes petBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes petFlap { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.82); } }
+@keyframes petWobble { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-8deg); } 40% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
+@keyframes petEvolveGlow {
+  0% { filter: brightness(1); transform: scale(1); }
+  40% { filter: brightness(3) saturate(0); transform: scale(1.15); }
+  70% { filter: brightness(3) saturate(0); transform: scale(0.9); }
+  100% { filter: brightness(1); transform: scale(1); }
+}
+.pet-evolving { animation: petEvolveGlow 1.6s ease-in-out 2; }
+@keyframes petPop { 0% { transform: scale(0.2); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+.pet-pop { animation: petPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes bubbleIn { from { opacity: 0; transform: translateY(6px) scale(0.9); } to { opacity: 1; transform: none; } }
+.pet-bubble { animation: bubbleIn 0.25s ease-out both; }
+
 @keyframes breathe {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.12); }
@@ -286,6 +320,19 @@ h4,
   .animate-gold-glow,
   .animate-coin-rise,
   .animate-card-drop,
+  .pet-anim-idle,
+  .pet-anim-happy,
+  .pet-anim-excited,
+  .pet-anim-love,
+  .pet-anim-sad,
+  .pet-anim-sleepy,
+  .pet-anim-determined,
+  .pet-blink,
+  .pet-wings,
+  .pet-egg,
+  .pet-egg-ready,
+  .pet-evolving,
+  .pet-pop,
   .card-frame-epic,
   .card-frame-legendary,
   .animate-breathe {

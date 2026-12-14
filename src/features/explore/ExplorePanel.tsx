@@ -6,8 +6,9 @@ import type { GratitudeEntry } from "@/types/app";
 import { ExploreToday } from "./ExploreToday";
 import { KindnessPanel } from "./KindnessPanel";
 import { GratitudeJournal } from "./GratitudeJournal";
+import { StoryPath } from "./StoryPath";
 
-type View = "today" | "kindness" | "gratitude";
+type View = "today" | "story" | "kindness" | "gratitude";
 
 /** Tab Khám Phá: thẻ đọc liên môn mỗi ngày, việc tốt + Cây Yêu Thương, nhật ký biết ơn */
 export const ExplorePanel: React.FC<{
@@ -20,11 +21,14 @@ export const ExplorePanel: React.FC<{
   gratitude: GratitudeEntry[];
   onExploreComplete: (xp: number, reason: string) => void;
   onSaveGratitude: (entry: GratitudeEntry) => void;
+  storiesBest: string[];
+  onStoryBest: (storyId: string, xp: number) => void;
   onRequireLogin: () => void;
 }> = (props) => {
   const [view, setView] = useState<View>("today");
   const tabs: Array<[View, string]> = [
     ["today", "📖 Khám phá hôm nay"],
+    ["story", "🦊 Truyện chọn lối"],
     ["kindness", "💛 Việc tốt & Cây Yêu Thương"],
     ["gratitude", "🙏 Nhật ký biết ơn"],
   ];
@@ -53,6 +57,9 @@ export const ExplorePanel: React.FC<{
           onComplete={props.onExploreComplete}
           onGoDeeds={() => setView("kindness")}
         />
+      ) : null}
+      {view === "story" ? (
+        <StoryPath storiesBest={props.storiesBest} soundEnabled={props.soundEnabled} onBestEnding={props.onStoryBest} />
       ) : null}
       {view === "kindness" ? (
         <KindnessPanel

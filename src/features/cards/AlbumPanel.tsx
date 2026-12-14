@@ -12,6 +12,9 @@ import {
   cardsInAlbum,
   CARDS,
   isDeedOnly,
+  SEASON_INFO,
+  activeSeasons,
+  seasonOfCard,
   type CardDef,
 } from "@/data/cards";
 import { playMilestoneFanfare, playUiTone } from "@/lib/sound";
@@ -22,6 +25,10 @@ export interface CollectionState {
   glowing: string[];
   stardust: number;
   albumsDone: string[];
+}
+
+function todayLocal(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 }
 
 /** Trộn đáp án cố định theo mã thẻ (mở lại vẫn cùng thứ tự) */
@@ -282,6 +289,10 @@ const CardDialog: React.FC<{
         {owned ? null : isDeedOnly(card) ? (
           <p className="max-w-64 text-center text-xs font-bold text-white/90">
             💛 Thẻ Trái tim vàng chỉ ghép được từ 3 việc tốt được bố mẹ xác nhận (tab Khám Phá → Việc tốt).
+          </p>
+        ) : seasonOfCard(card) && !activeSeasons(todayLocal()).includes(seasonOfCard(card)!) ? (
+          <p className="max-w-64 text-center text-xs font-bold text-white/90">
+            🗓️ Thẻ mùa {SEASON_INFO[seasonOfCard(card)!].vi} chỉ xuất hiện trong rương và đổi được vào dịp này ({SEASON_INFO[seasonOfCard(card)!].whenVi}).
           </p>
         ) : (
           <button

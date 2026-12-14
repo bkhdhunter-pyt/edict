@@ -171,6 +171,8 @@ export function loadProgress(): LearnerProgress {
       chestDays: parsed.chestDays ?? 0,
       exploreDone: Array.isArray(parsed.exploreDone) ? parsed.exploreDone : [],
       gratitude: Array.isArray(parsed.gratitude) ? parsed.gratitude : [],
+      storiesBest: Array.isArray(parsed.storiesBest) ? parsed.storiesBest : [],
+      wordOfDayCount: typeof parsed.wordOfDayCount === "number" ? parsed.wordOfDayCount : 0,
       lastStudyDate,
       decayCheckedDate: today,
       lastDecay:

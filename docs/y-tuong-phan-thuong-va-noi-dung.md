@@ -193,3 +193,16 @@ Lớp 3–5 đọc 3 câu đơn giản; lớp 6–9 đọc đoạn 5–6 câu, c
 - Không vòng quay may rủi, không "mở thêm rương bằng tiền vàng".
 - Không trừ tiền vàng khi bé nghỉ học, không bảng xếp hạng làm bé xấu hổ (chỉ so với chính mình và cả nhà cùng cố gắng).
 - Không thông báo dồn dập kéo bé quay lại.
+
+---
+
+## Đã làm ở giai đoạn 5 (12/2026)
+
+- **Bạn Đồng Hành** (tab riêng + bạn nhỏ nổi ở góc màn hình): 28 loài tự thiết kế × 3 dạng = 84 hình, 8 hệ (Lá, Lửa, Nước, Tia Chớp, Gió, Đá, Sao, Mộng), 3 độ hiếm (70/25/5%). Không dùng nhân vật có bản quyền.
+  - Trứng đầu tiên nở sau 10 ngày học (ngày mở Rương Kho Báu). Từ bạn thứ hai: hoàn thành 10 thử thách theo độ tuổi → trứng mới nở sau 3 ngày học.
+  - Năng lượng: +1 mỗi ngày học, +2 Rương Tuần, +1 việc tốt được duyệt. Tiến hoá: 25 năng lượng + 1 pha lê cùng hệ, rồi 30 + 2 pha lê (khoảng 20–30 ngày học mỗi lần). Pha lê từ Rương Tuần hoặc đổi 15 bụi sao.
+  - Biểu cảm theo việc học: đúng → vui, sai → buồn rồi quyết tâm, chuỗi đúng/lên cấp → phấn khích, nhận quà → yêu thương, giờ nghỉ/đêm khuya → buồn ngủ. Lời khen ngẫu nhiên song ngữ.
+- **Vị khách lạ**: khoảng 1/5 số ngày, kể một điều thú vị bằng tiếng Anh, +1 bụi sao.
+- **Ngày đặc biệt**: Thứ Sáu bụi sao (nhân đôi), Ngày Trái Đất, Quốc tế Thiếu nhi, Ngày Động vật… với lời chào riêng.
+- **Album theo mùa**: Tết Nguyên Đán, Tết Trung thu, Mùa đông diệu kỳ (8 thẻ mỗi album), chỉ rơi ra và đổi được trong mùa.
+- **Cáo Sao và những lựa chọn**: 5 truyện chọn lối, không bao giờ thua; chọn tử tế ở mọi bước mở Kết thúc vàng (+25 XP).

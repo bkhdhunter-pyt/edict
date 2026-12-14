@@ -1,0 +1,457 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Loader2, Pencil, Volume2 } from "lucide-react";
+import { familyApi, type FamilySession } from "@/lib/familyClient";
+import {
+  ELEMENT_INFO,
+  PET_LINES,
+  RARITY_VI,
+  STAGE_VI,
+  findPetLine,
+  type PetElement,
+  type PetLine,
+} from "@/data/companions";
+import {
+  CHALLENGE_INFO,
+  CRYSTAL_DUST_COST,
+  EVOLVE_ENERGY,
+  clientMetrics,
+  emitPetsChanged,
+  evolveNeed,
+  taskProgress,
+  type Companion,
+  type PetState,
+} from "@/lib/pets";
+import type { LearnerProgress } from "@/types/app";
+import { playUiTone, speakEnglishText } from "@/lib/sound";
+import { CompanionSprite, EggSprite, type PetMood } from "./CompanionSprite";
+import { PetCeremony } from "./PetCeremony";
+
+interface View {
+  pets: PetState;
+  studyDays: number;
+  stardust: number;
+}
+
+function petName(c: Companion, line: PetLine): string {
+  return c.nickname || line.stages[c.stage][0];
+}
+
+export const PetsPanel: React.FC<{
+  session: FamilySession | null;
+  progress: LearnerProgress;
+  soundEnabled: boolean;
+  onRequireLogin: () => void;
+}> = ({ session, progress, soundEnabled, onRequireLogin }) => {
+  const [view, setView] = useState<View | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [ceremony, setCeremony] = useState<{ kind: "hatch" | "evolve"; line: PetLine; stage: 0 | 1 | 2 } | null>(null);
+  const [petMood, setPetMood] = useState<PetMood>("idle");
+
+  const call = useCallback(
+    async <T extends View>(action: string, payload: Record<string, unknown> = {}): Promise<T | null> => {
+      if (!session) return null;
+      setBusy(true);
+      setMsg(null);
+      try {
+        const res = await familyApi<T>(action, { token: session.token, ...payload });
+        setView(res);
+        return res;
+      } catch (e) {
+        setMsg({ text: (e as Error).message, ok: false });
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [session]
+  );
+
+  useEffect(() => {
+    void call("petState");
+  }, [call]);
+
+  const metrics = useMemo(() => ({ ...clientMetrics(progress), studyDays: view?.studyDays ?? 0 }), [progress, view?.studyDays]);
+
+  if (!session) {
+    return (
+      <div className="clay-card p-6 text-center">
+        <p className="text-5xl" aria-hidden="true">🥚</p>
+        <h2 className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">Bạn Đồng Hành</h2>
+        <p className="mx-auto mt-1 max-w-md text-sm text-slate-600 dark:text-slate-300">
+          Đăng nhập gia đình để nhận quả trứng đầu tiên. Học đều 10 ngày, trứng sẽ nở ra một người bạn nhỏ đi học cùng em!
+        </p>
+        <button type="button" onClick={onRequireLogin} className="clay-btn-primary mt-4 px-5 py-2.5 text-sm">
+          Đăng nhập
+        </button>
+      </div>
+    );
+  }
+  if (!view) {
+    return (
+      <div className="clay-card flex justify-center p-10">
+        <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+      </div>
+    );
+  }
+
+  const { pets, studyDays } = view;
+  const active = pets.companions.find((c) => c.id === pets.activeId) ?? pets.companions[0];
+  const activeLine = active ? findPetLine(active.line) : undefined;
+
+  const hatch = async (eggId: string) => {
+    const res = await call<View & { hatched: Companion }>("petHatch", { eggId });
+    if (res?.hatched) {
+      const line = findPetLine(res.hatched.line);
+      if (line) setCeremony({ kind: "hatch", line, stage: 0 });
+      emitPetsChanged();
+    }
+  };
+
+  const evolve = async (c: Companion) => {
+    const res = await call<View & { evolved: Companion }>("petEvolve", { id: c.id });
+    if (res?.evolved) {
+      const line = findPetLine(res.evolved.line);
+      if (line) setCeremony({ kind: "evolve", line, stage: res.evolved.stage });
+      emitPetsChanged();
+    }
+  };
+
+  const seen = new Map<string, number>();
+  for (const c of pets.companions) seen.set(c.line, Math.max(seen.get(c.line) ?? -1, c.stage));
+  const formsSeen = [...seen.values()].reduce((s, st) => s + st + 1, 0);
+
+  return (
+    <div className="space-y-5">
+      {/* Bạn đang đi cùng */}
+      <div className="clay-card overflow-hidden">
+        <div className="grid gap-4 p-5 sm:p-6 md:grid-cols-[auto_1fr]">
+          <div className="flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-sky-50 to-emerald-50 p-4 dark:from-slate-800 dark:to-slate-900">
+            {active && activeLine ? (
+              <button
+                type="button"
+                aria-label={`Vuốt ve ${petName(active, activeLine)}`}
+                onClick={() => {
+                  setPetMood("love");
+                  playUiTone("xp", soundEnabled);
+                  window.setTimeout(() => setPetMood("idle"), 2200);
+                }}
+              >
+                <CompanionSprite key={petMood} line={activeLine} stage={active.stage} mood={petMood} size={190} />
+              </button>
+            ) : pets.eggs[0] ? (
+              <EggSprite progress={(studyDays - pets.eggs[0].startDays) / pets.eggs[0].needDays} size={170} />
+            ) : null}
+            {active ? <p className="mt-1 text-[11px] font-bold text-slate-400">Bấm để vuốt ve 💕</p> : null}
+          </div>
+
+          <div className="min-w-0">
+            <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">🐾 Bạn Đồng Hành</h2>
+            {active && activeLine ? (
+              <ActiveInfo
+                c={active}
+                line={activeLine}
+                crystals={pets.crystals[activeLine.element] ?? 0}
+                busy={busy}
+                onEvolve={() => void evolve(active)}
+                onRename={(nickname) => void call("petRename", { id: active.id, nickname }).then(() => emitPetsChanged())}
+              />
+            ) : (
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                Em đã nhận được <strong>quả trứng đầu tiên</strong>! Mỗi ngày em hoàn thành nhiệm vụ và mở Rương Kho Báu là một
+                ngày học. Đủ 10 ngày, trứng sẽ nở ra một bạn đồng hành ngẫu nhiên trong {PET_LINES.length} loài.
+              </p>
+            )}
+            {msg ? (
+              <p role="status" className={`mt-3 rounded-xl px-3 py-2 text-sm font-bold ${msg.ok ? "bg-emerald-50 text-emerald-900" : "bg-rose-50 text-rose-900"}`}>
+                {msg.text}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      {/* Trứng */}
+      {pets.eggs.length > 0 ? (
+        <div className="clay-card p-5">
+          <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">🥚 Trứng đang ấp</h3>
+          <div className="mt-3 flex flex-wrap gap-4">
+            {pets.eggs.map((egg) => {
+              const done = Math.max(0, studyDays - egg.startDays);
+              const ready = done >= egg.needDays;
+              return (
+                <div key={egg.id} className="flex w-48 flex-col items-center rounded-3xl bg-amber-50 p-3 text-center dark:bg-amber-950/20">
+                  <EggSprite progress={done / egg.needDays} size={110} color={egg.source === "first" ? "#fde68a" : "#bfdbfe"} />
+                  <p className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                    {ready ? "Trứng sắp nở!" : `${Math.min(done, egg.needDays)}/${egg.needDays} ngày học`}
+                  </p>
+                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-amber-100">
+                    <div className="h-full bg-amber-400" style={{ width: `${Math.min(100, (done / egg.needDays) * 100)}%` }} />
+                  </div>
+                  {ready ? (
+                    <button type="button" disabled={busy} onClick={() => void hatch(egg.id)} className="clay-btn-gold mt-2 px-4 py-2 text-sm">
+                      Nở trứng! 🐣
+                    </button>
+                  ) : (
+                    <p className="mt-1 text-[11px] text-slate-500">Mở Rương Kho Báu mỗi ngày để ấp trứng</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Thử thách nhận trứng mới */}
+      {pets.companions.length > 0 && pets.eggs.length === 0 ? (
+        <div className="clay-card p-5">
+          <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">🏆 10 thử thách nhận trứng mới</h3>
+          {!pets.challenge ? (
+            <>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                Muốn có thêm bạn đồng hành? Hãy vượt qua 10 thử thách học tập. Xong hết, em nhận 1 quả trứng mới (nở sau 3 ngày học).
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void call("petStartChallenge", { metrics: clientMetrics(progress) })}
+                className="clay-btn-primary mt-3 px-4 py-2 text-sm"
+              >
+                Nhận 10 thử thách
+              </button>
+            </>
+          ) : (
+            <>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                {pets.challenge.tasks.map((t) => {
+                  const done = taskProgress(t, metrics);
+                  const ok = done >= t.target;
+                  return (
+                    <li key={t.type} className={`rounded-2xl p-3 ${ok ? "bg-emerald-50 dark:bg-emerald-950/30" : "bg-slate-50 dark:bg-slate-800/60"}`}>
+                      <p className="flex items-center justify-between gap-2 text-sm font-bold text-slate-800 dark:text-slate-100">
+                        <span>
+                          {CHALLENGE_INFO[t.type].emoji} {CHALLENGE_INFO[t.type].label(t.target)}
+                        </span>
+                        <span className={ok ? "text-emerald-600" : "text-slate-500"}>{ok ? "✓" : `${done}/${t.target}`}</span>
+                      </p>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                        <div className="h-full bg-emerald-400" style={{ width: `${(done / t.target) * 100}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {(() => {
+                const left = pets.challenge.tasks.filter((t) => taskProgress(t, metrics) < t.target).length;
+                return (
+                  <button
+                    type="button"
+                    disabled={busy || left > 0}
+                    onClick={async () => {
+                      const res = await call<View & { egg?: boolean }>("petClaimChallenge", { metrics: clientMetrics(progress) });
+                      if (res?.egg) {
+                        setMsg({ text: "Xuất sắc! Em nhận được 1 quả trứng mới 🥚 — học thêm 3 ngày nữa là nở!", ok: true });
+                        playUiTone("correct", soundEnabled);
+                        emitPetsChanged();
+                      }
+                    }}
+                    className={`mt-3 px-4 py-2 text-sm ${left > 0 ? "clay-btn-ghost text-slate-500" : "clay-btn-gold"}`}
+                  >
+                    {left > 0 ? `Còn ${left} thử thách` : "Nhận trứng mới! 🥚"}
+                  </button>
+                );
+              })()}
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {/* Các bạn của em */}
+      {pets.companions.length > 0 ? (
+        <div className="clay-card p-5">
+          <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">🏡 Các bạn của em ({pets.companions.length})</h3>
+          <p className="text-xs text-slate-500">Chọn một bạn đi cùng: bạn đó nhận năng lượng mỗi ngày em học và hiện ở góc màn hình.</p>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {pets.companions.map((c) => {
+              const line = findPetLine(c.line);
+              if (!line) return null;
+              const isActive = c.id === active?.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  disabled={busy || isActive}
+                  onClick={() => void call("petSetActive", { id: c.id }).then(() => emitPetsChanged())}
+                  className={`flex flex-col items-center rounded-3xl border-2 p-2 ${isActive ? "border-sky-400 bg-sky-50 dark:bg-sky-950/30" : "border-transparent bg-slate-50 hover:border-sky-200 dark:bg-slate-800/60"}`}
+                >
+                  <CompanionSprite line={line} stage={c.stage} size={90} mood={isActive ? "happy" : "idle"} animate={isActive} />
+                  <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{petName(c, line)}</span>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    {ELEMENT_INFO[line.element].emoji} {STAGE_VI[c.stage]}
+                  </span>
+                  {isActive ? <span className="text-[11px] font-extrabold text-sky-600">Đang đi cùng</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Pha lê tiến hoá */}
+      <div className="clay-card p-5">
+        <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">💎 Pha lê tiến hoá</h3>
+        <p className="text-xs text-slate-500">
+          Mỗi Rương Tuần tặng 1 pha lê đúng hệ của bạn đang đi cùng. Có thể đổi {CRYSTAL_DUST_COST} bụi sao lấy 1 pha lê (đang có ✨ {view.stardust}).
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(Object.keys(ELEMENT_INFO) as PetElement[]).map((el) => (
+            <div key={el} className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
+              <span className="text-xl" aria-hidden="true">{ELEMENT_INFO[el].emoji}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-extrabold text-slate-800 dark:text-slate-100">{ELEMENT_INFO[el].crystalVi}</p>
+                <p className="text-xs text-slate-500">× {pets.crystals[el] ?? 0}</p>
+              </div>
+              <button
+                type="button"
+                disabled={busy || view.stardust < CRYSTAL_DUST_COST}
+                onClick={() => void call("petBuyCrystal", { element: el })}
+                title={`Đổi ${CRYSTAL_DUST_COST} bụi sao`}
+                className="rounded-lg px-1.5 py-1 text-[11px] font-extrabold text-violet-700 hover:bg-violet-100 disabled:opacity-40"
+              >
+                +✨
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Sổ tay */}
+      <div className="clay-card p-5">
+        <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+          📖 Sổ tay Bạn Đồng Hành · {formsSeen}/{PET_LINES.length * 3}
+        </h3>
+        <p className="text-xs text-slate-500">Mỗi loài có 3 dạng. Gặp được dạng nào, sổ tay mở dạng đó.</p>
+        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-9">
+          {PET_LINES.flatMap((line) =>
+            ([0, 1, 2] as const).map((st) => {
+              const known = (seen.get(line.id) ?? -1) >= st;
+              return (
+                <div key={`${line.id}-${st}`} className="flex flex-col items-center rounded-2xl bg-slate-50 p-1 text-center dark:bg-slate-800/60" title={known ? `${line.stages[st][0]} · ${line.stages[st][1]}` : "Chưa gặp"}>
+                  <CompanionSprite line={line} stage={st} size={64} silhouette={!known} animate={false} />
+                  <span className="w-full truncate text-[10px] font-bold text-slate-600 dark:text-slate-300">{known ? line.stages[st][1] : "???"}</span>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      <details className="clay-card p-5 text-sm text-slate-600 dark:text-slate-300">
+        <summary className="cursor-pointer font-extrabold text-slate-800 dark:text-slate-100">Luật chơi Bạn Đồng Hành</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>Trứng đầu tiên nở sau 10 ngày học (mỗi ngày mở Rương Kho Báu là 1 ngày học).</li>
+          <li>Bạn đang đi cùng nhận +1 năng lượng mỗi ngày học, +2 khi mở Rương Tuần, +1 khi bố mẹ xác nhận một việc tốt.</li>
+          <li>
+            Tiến hoá lần 1 cần {EVOLVE_ENERGY[0]} năng lượng + 1 pha lê cùng hệ; lần 2 cần {EVOLVE_ENERGY[1]} năng lượng + 2 pha lê.
+          </li>
+          <li>Từ bạn thứ hai: vượt qua 10 thử thách học tập để nhận trứng mới (nở sau 3 ngày học).</li>
+          <li>Tỉ lệ nở: Thường gặp 70% · Hiếm 25% · Siêu hiếm 5%. Trứng ưu tiên loài em chưa có.</li>
+          <li>Bạn đồng hành không bao giờ đói, ốm hay bỏ đi — nghỉ học vài hôm cũng không sao cả.</li>
+        </ul>
+      </details>
+
+      {ceremony ? (
+        <PetCeremony kind={ceremony.kind} line={ceremony.line} toStage={ceremony.stage} soundEnabled={soundEnabled} onClose={() => setCeremony(null)} />
+      ) : null}
+    </div>
+  );
+};
+
+const ActiveInfo: React.FC<{
+  c: Companion;
+  line: PetLine;
+  crystals: number;
+  busy: boolean;
+  onEvolve: () => void;
+  onRename: (name: string) => void;
+}> = ({ c, line, crystals, busy, onEvolve, onRename }) => {
+  const need = evolveNeed(c.stage);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(c.nickname ?? "");
+  const [vi, en] = line.stages[c.stage];
+  const ready = need ? c.energy >= need.energy && crystals >= need.crystals : false;
+  return (
+    <div className="mt-2 space-y-3">
+      <div>
+        {editing ? (
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onRename(name);
+              setEditing(false);
+            }}
+          >
+            <label htmlFor="pet-nick" className="sr-only">Tên riêng</label>
+            <input id="pet-nick" value={name} maxLength={16} onChange={(e) => setName(e.target.value)} placeholder={vi} className="w-40 rounded-xl border-2 border-slate-300 px-2 py-1 text-sm font-bold dark:bg-slate-900 dark:text-white" />
+            <button type="submit" className="clay-btn-primary px-3 py-1 text-xs">Lưu</button>
+          </form>
+        ) : (
+          <p className="flex items-center gap-2 text-xl font-extrabold text-slate-900 dark:text-white">
+            {c.nickname || vi}
+            <button type="button" onClick={() => setEditing(true)} aria-label="Đặt tên riêng" className="rounded p-1 text-slate-400 hover:text-slate-700">
+              <Pencil className="h-4 w-4" />
+            </button>
+          </p>
+        )}
+        <p className="flex items-center gap-1.5 text-sm font-bold text-sky-700 dark:text-sky-300">
+          {en}
+          <button type="button" aria-label="Nghe tên tiếng Anh" onClick={() => speakEnglishText(`${en}. ${line.likesEn}`, "en-US", 0.9)} className="rounded p-0.5 hover:bg-sky-100">
+            <Volume2 className="h-4 w-4" />
+          </button>
+        </p>
+        <p className="mt-1 flex flex-wrap gap-1.5 text-xs font-bold">
+          <span className="rounded-full px-2 py-0.5 text-white" style={{ background: ELEMENT_INFO[line.element].color }}>
+            {ELEMENT_INFO[line.element].emoji} Hệ {ELEMENT_INFO[line.element].vi}
+          </span>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{STAGE_VI[c.stage]}</span>
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">{RARITY_VI[line.rarity]}</span>
+        </p>
+        <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
+          💬 &quot;{line.likesEn}&quot; <span className="text-slate-500">— {line.likesVi}</span>
+        </p>
+      </div>
+
+      {need ? (
+        <div className="rounded-2xl bg-violet-50 p-3 dark:bg-violet-950/30">
+          <p className="text-sm font-extrabold text-violet-900 dark:text-violet-200">
+            Tiến hoá thành: {line.stages[c.stage + 1][0]} ({line.stages[c.stage + 1][1]})
+          </p>
+          <p className="mt-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+            ⚡ Năng lượng {c.energy}/{need.energy}
+          </p>
+          <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-violet-100 dark:bg-violet-900/40">
+            <div className="h-full bg-violet-500 transition-all" style={{ width: `${Math.min(100, (c.energy / need.energy) * 100)}%` }} />
+          </div>
+          <p className="mt-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+            {ELEMENT_INFO[line.element].emoji} {ELEMENT_INFO[line.element].crystalVi}: {crystals}/{need.crystals}
+          </p>
+          <button
+            type="button"
+            disabled={busy || !ready}
+            onClick={onEvolve}
+            className={`mt-2 px-4 py-2 text-sm ${ready ? "clay-btn-gold" : "clay-btn-ghost text-slate-500"}`}
+          >
+            {ready ? "Tiến hoá ngay! ✨" : "Chưa đủ để tiến hoá"}
+          </button>
+        </div>
+      ) : (
+        <p className="rounded-2xl bg-amber-50 p-3 text-sm font-extrabold text-amber-900">🌟 {vi} đã trưởng thành! Cảm ơn em đã học chăm chỉ.</p>
+      )}
+    </div>
+  );
+};
+
+export default PetsPanel;

@@ -21,8 +21,11 @@ import {
   LogOut,
   GraduationCap,
   HeartHandshake,
+  PawPrint,
 } from "lucide-react";
 import { ExplorePanel } from "@/features/explore/ExplorePanel";
+import { PetsPanel } from "@/features/pets/PetsPanel";
+import { CompanionBuddy } from "@/features/pets/CompanionBuddy";
 import { GRATITUDE_XP } from "@/features/explore/GratitudeJournal";
 import type { GratitudeEntry } from "@/types/app";
 import type {
@@ -188,6 +191,7 @@ type NavTab =
   | "notebook"
   | "treasure"
   | "explore"
+  | "pets"
   | "family";
 
 export default function HomePage(): React.JSX.Element {
@@ -772,6 +776,22 @@ export default function HomePage(): React.JSX.Element {
       .catch(() => undefined);
   }, [session, applyRhythm]);
 
+  const handleStoryBest = useCallback(
+    (storyId: string, xp: number) => {
+      if ((progressRef.current.storiesBest ?? []).includes(storyId)) return;
+      setProgress((prev) => {
+        const updated: LearnerProgress = {
+          ...prev,
+          storiesBest: [...(prev.storiesBest ?? []).filter((d) => d !== storyId), storyId],
+        };
+        saveProgress(updated);
+        return updated;
+      });
+      awardXp(xp, "Kết thúc vàng trong Truyện chọn lối", undefined, `story:${storyId}`);
+    },
+    [awardXp]
+  );
+
   const handleExploreComplete = useCallback(
     (xp: number, reason: string) => {
       const today = getTodayIso();
@@ -908,6 +928,7 @@ export default function HomePage(): React.JSX.Element {
         const updated: LearnerProgress = {
           ...prev,
           dailyQuest: { ...ensureToday(prev.dailyQuest), wordOfDayDone: true },
+          wordOfDayCount: (prev.wordOfDayCount ?? 0) + 1,
         };
         saveProgress(updated);
         return updated;
@@ -953,6 +974,7 @@ export default function HomePage(): React.JSX.Element {
       badge: savedWords.length > 0 ? savedWords.length : undefined,
     },
     { id: "explore", label: "Khám Phá", icon: HeartHandshake },
+    { id: "pets", label: "Bạn Đồng Hành", icon: PawPrint },
     {
       id: "treasure",
       label: "Kho Báu",
@@ -1109,7 +1131,7 @@ export default function HomePage(): React.JSX.Element {
         {/* Thanh Tab Chức Năng */}
         <nav
           aria-label="Điều hướng tính năng chính"
-          className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5"
+          className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6"
         >
           {navItems.map((tab) => {
             const Icon = tab.icon;
@@ -1313,6 +1335,15 @@ export default function HomePage(): React.JSX.Element {
             }}
           />
         ) : null}
+        {activeTab === "pets" ? (
+          <PetsPanel
+            key={session?.member.id ?? "guest"}
+            session={session}
+            progress={progress}
+            soundEnabled={progress.soundEnabled}
+            onRequireLogin={() => void handleSwitchLearner()}
+          />
+        ) : null}
         {activeTab === "explore" ? (
           <ExplorePanel
             key={session?.member.id ?? "guest"}
@@ -1325,6 +1356,8 @@ export default function HomePage(): React.JSX.Element {
             gratitude={progress.gratitude ?? []}
             onExploreComplete={handleExploreComplete}
             onSaveGratitude={handleSaveGratitude}
+            storiesBest={progress.storiesBest ?? []}
+            onStoryBest={handleStoryBest}
             onRequireLogin={() => void handleSwitchLearner()}
           />
         ) : null}
@@ -1396,6 +1429,8 @@ export default function HomePage(): React.JSX.Element {
         syncedMinutesToday={progress.studyMinutes?.[getTodayIso()] ?? 0}
         onMinutes={handleStudyMinutes}
       />
+
+      <CompanionBuddy key={session?.member.id ?? "guest"} session={session} soundEnabled={progress.soundEnabled} />
 
       <ChestOpenModal
         result={chestResult}

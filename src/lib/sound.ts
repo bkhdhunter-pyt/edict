@@ -1,5 +1,7 @@
 "use client";
 
+import { emitMood, type MoodSignal } from "@/lib/pets";
+
 let victoryAudio: HTMLAudioElement | null = null;
 
 function getVictoryAudio(): HTMLAudioElement | null {
@@ -17,6 +19,7 @@ function getVictoryAudio(): HTMLAudioElement | null {
  * khi người học lên cấp mới (Level Up).
  */
 export function playVictoryLevelUpSound(enabled = true): void {
+  emitMood("levelup");
   if (!enabled || typeof window === "undefined") return;
   try {
     const audio = getVictoryAudio();
@@ -41,6 +44,7 @@ export function playUiTone(
   type: "xp" | "correct" | "wrong" | "flip",
   enabled = true
 ): void {
+  if (type !== "flip") emitMood(type as MoodSignal);
   if (!enabled || typeof window === "undefined") return;
   if (type === "correct") {
     playSequence([
@@ -146,6 +150,7 @@ export function playChestShakeSound(enabled = true): void {
 
 /** Nắp bật + tiếng "keng" cho từng đồng vàng; 5 đồng thì thêm hồi kèn nhỏ */
 export function playChestCoinsSound(coins: number, enabled = true): void {
+  emitMood("reward");
   if (!enabled || typeof window === "undefined") return;
   const steps: ToneStep[] = [{ f: 330, t: 0, d: 0.18, v: 0.1, type: "sawtooth" }];
   for (let i = 0; i < coins; i++) {
@@ -164,6 +169,7 @@ export function playChestCoinsSound(coins: number, enabled = true): void {
 
 /** Chuông gió êm báo giờ nghỉ */
 export function playBreakChime(enabled = true): void {
+  emitMood("break");
   if (!enabled || typeof window === "undefined") return;
   playSequence(
     [784, 659.25, 523.25, 659.25].map((f, i) => ({ f, t: i * 0.35, d: 1.1, v: 0.07, type: "sine" as const }))
@@ -172,6 +178,7 @@ export function playBreakChime(enabled = true): void {
 
 /** Chuỗi câu đúng liên tiếp: càng dài càng nhiều nốt (3, 5, 7...) */
 export function playComboSound(streak: number, enabled = true): void {
+  emitMood("combo");
   if (!enabled || typeof window === "undefined") return;
   const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568];
   const n = Math.min(notes.length, 2 + Math.floor(streak / 2));
@@ -189,6 +196,7 @@ export function playCoinSound(enabled = true): void {
 
 /** Hồi kèn ngắn khi chạm Mốc chăm chỉ */
 export function playMilestoneFanfare(enabled = true): void {
+  emitMood("reward");
   if (!enabled || typeof window === "undefined") return;
   const seq: Array<[number, number, number]> = [
     [523.25, 0, 0.14],

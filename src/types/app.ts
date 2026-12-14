@@ -138,6 +138,10 @@ export interface LearnerProgress {
   chestDays?: number;
   /** Số phút học thật theo ngày (giữ 30 ngày) — đồng hồ nghỉ giải lao */
   studyMinutes?: Record<string, number>;
+  /** Truyện chọn lối đã mở Kết thúc vàng */
+  storiesBest?: string[];
+  /** Số lần học Từ Của Ngày (thử thách Bạn đồng hành) */
+  wordOfDayCount?: number;
   /** Ngày đã hoàn thành thẻ Khám phá / ôn tập tuần (giữ 60 ngày) */
   exploreDone?: string[];
   /** Nhật ký biết ơn (giữ 60 trang gần nhất) */

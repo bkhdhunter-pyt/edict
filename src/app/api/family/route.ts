@@ -58,7 +58,24 @@ import {
   MAX_DEEDS_PER_DAY,
   findDeed,
 } from "@/data/kindness";
-import { ALBUM_COMPLETE_COINS, QUIZ_DUST, RARITY_INFO, findCard, isDeedOnly } from "@/data/cards";
+import {
+  CRYSTAL_DUST_COST,
+  FIRST_EGG_DAYS,
+  MAX_COMPANIONS,
+  NEXT_EGG_DAYS,
+  buildChallenge,
+  emptyPetState,
+  energyCap,
+  evolveNeed,
+  pickHatchLine,
+  taskProgress,
+  type ChallengeMetrics,
+  type PetState,
+} from "@/lib/pets";
+import { visitorFor } from "@/data/visitors";
+import { dustMultiplier } from "@/data/specialDays";
+import { ELEMENT_INFO, findPetLine, type PetElement } from "@/data/companions";
+import { ALBUM_COMPLETE_COINS, QUIZ_DUST, RARITY_INFO, activeSeasons, findCard, isDeedOnly, seasonOfCard } from "@/data/cards";
 import { calculateLevelInfo } from "@/features/progression/xpEngine";
 import { applyInactivityDecay } from "@/features/progression/xpRules";
 import { buildChildReport } from "@/lib/familyReport";
@@ -227,6 +244,38 @@ function treeInfo(rewards: FamilyRewards, family: { members: Array<{ id: string;
       .reverse()
       .map((d) => ({ deedId: d.deedId, date: d.date, ...(names.get(d.memberId) ?? { name: "?", avatar: "🙂" }) })),
   };
+}
+
+/* ---------- Bạn đồng hành ---------- */
+function petsOf(wallet: Wallet): PetState {
+  const p = wallet.pets ?? emptyPetState();
+  p.eggs = Array.isArray(p.eggs) ? p.eggs : [];
+  p.companions = Array.isArray(p.companions) ? p.companions : [];
+  p.crystals = p.crystals ?? {};
+  // Trứng đầu tiên: học đủ 10 ngày thì nở
+  if (p.eggs.length === 0 && p.companions.length === 0) {
+    p.eggs.push({ id: randomUUID(), source: "first", startDays: chestDayCount(wallet), needDays: FIRST_EGG_DAYS, createdAt: Date.now() });
+  }
+  wallet.pets = p;
+  return p;
+}
+
+/** Cộng năng lượng cho bạn đồng hành đang đi cùng bé */
+function feedPets(wallet: Wallet, amount: number): void {
+  if (!wallet.pets?.activeId) return;
+  const c = wallet.pets.companions.find((x) => x.id === wallet.pets?.activeId);
+  if (!c) return;
+  c.energy = Math.min(energyCap(c.stage), c.energy + amount);
+}
+
+function activeElement(wallet: Wallet): PetElement | null {
+  const c = wallet.pets?.companions.find((x) => x.id === wallet.pets?.activeId);
+  return c ? findPetLine(c.line)?.element ?? null : null;
+}
+
+function petView(wallet: Wallet) {
+  const pets = petsOf(wallet);
+  return { pets, studyDays: chestDayCount(wallet), stardust: wallet.stardust ?? 0 };
 }
 
 /** Tiến độ Rương Tuần + Mốc chăm chỉ để hiện cho bé */
@@ -638,9 +687,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       // Mỗi rương ngày có 1 thẻ sưu tầm
       const drop = addCardToWallet(
         wallet,
-        rollCard(`${session.code}:${session.memberId}:${today}:card`, wallet.cards ?? {})
+        rollCard(`${session.code}:${session.memberId}:${today}:card`, wallet.cards ?? {}, "common", today),
+        dustMultiplier(today)
       );
       wallet.lastCard = { ...drop, date: today, source: "daily" };
+      feedPets(wallet, 1);
       await kv.set(walletKey(session.code, session.memberId), wallet);
       return NextResponse.json({
         coins,
@@ -671,9 +722,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       wallet.earned += WEEKLY_COINS;
       const weeklyDrop = addCardToWallet(
         wallet,
-        rollCard(`${session.code}:${session.memberId}:${week}:weekly`, wallet.cards ?? {}, "rare")
+        rollCard(`${session.code}:${session.memberId}:${week}:weekly`, wallet.cards ?? {}, "rare", today),
+        dustMultiplier(today)
       );
       wallet.lastCard = { ...weeklyDrop, date: today, source: "weekly" };
+      feedPets(wallet, 2);
+      if (wallet.pets) {
+        const el = activeElement(wallet) ?? (Object.keys(ELEMENT_INFO) as PetElement[])[Math.floor(Math.random() * 8)];
+        wallet.pets.crystals[el] = (wallet.pets.crystals[el] ?? 0) + 1;
+      }
       await kv.set(walletKey(session.code, session.memberId), wallet);
       return NextResponse.json({
         coins: WEEKLY_COINS,
@@ -697,7 +754,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ correct: false, ...rhythmInfo(wallet, today) });
       }
       wallet.glowing = [...(wallet.glowing ?? []), card.id];
-      wallet.stardust = (wallet.stardust ?? 0) + QUIZ_DUST;
+      wallet.stardust = (wallet.stardust ?? 0) + QUIZ_DUST * dustMultiplier(today);
       const completed = newlyCompletedAlbums(wallet);
       for (const albumId of completed) {
         wallet.albumsDone = [...(wallet.albumsDone ?? []), albumId];
@@ -726,6 +783,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const card = findCard(String(body.cardId ?? ""));
       if (!card) return bad("Không tìm thấy thẻ.", 404);
       if (isDeedOnly(card)) return bad("Thẻ Trái tim vàng chỉ ghép được từ việc tốt thôi!");
+      const season = seasonOfCard(card);
+      if (season && !activeSeasons(todayVn()).includes(season)) return bad("Thẻ mùa lễ chỉ đổi được trong đúng mùa đó thôi!");
       const cost = RARITY_INFO[card.rarity].craftCost;
       const wallet = await loadWallet(kv, session.code, session.memberId);
       if (wallet.cards?.[card.id]) return bad("Em đã có thẻ này rồi.");
@@ -790,6 +849,121 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       d.resolvedAt = Date.now();
       await kv.set(rewardsKey(session.code), rewards);
       return NextResponse.json({ ok: true });
+    }
+
+    /* Vị khách lạ: +1 bụi sao, mỗi ngày tối đa 1 lần */
+    if (action === "visitorClaim") {
+      const today = todayVn();
+      if (!visitorFor(session.code, session.memberId, today)) return bad("Hôm nay chưa có vị khách nào ghé.");
+      const wallet = await loadWallet(kv, session.code, session.memberId);
+      if ((wallet.visitorDays ?? []).includes(today)) return NextResponse.json({ already: true, stardust: wallet.stardust ?? 0 });
+      wallet.visitorDays = [...(wallet.visitorDays ?? []), today].slice(-40);
+      wallet.stardust = (wallet.stardust ?? 0) + dustMultiplier(today);
+      await kv.set(walletKey(session.code, session.memberId), wallet);
+      return NextResponse.json({ ok: true, stardust: wallet.stardust });
+    }
+
+    /* ---------- Bạn đồng hành ---------- */
+    if (typeof action === "string" && action.startsWith("pet") && !action.startsWith("parent")) {
+      const family = await loadFamily(kv, session.code);
+      const me = family?.members.find((m) => m.id === session.memberId);
+      if (!family || !me) return bad("Không tìm thấy hồ sơ.", 404);
+      const wallet = await loadWallet(kv, session.code, me.id);
+      const pets = petsOf(wallet);
+      const save = async (extra: Record<string, unknown> = {}) => {
+        await kv.set(walletKey(session.code, me.id), wallet);
+        return NextResponse.json({ ...petView(wallet), ...extra });
+      };
+
+      if (action === "petState") return save();
+
+      if (action === "petHatch") {
+        const egg = pets.eggs.find((e) => e.id === body.eggId);
+        if (!egg) return bad("Không tìm thấy quả trứng.", 404);
+        const days = chestDayCount(wallet) - egg.startDays;
+        if (days < egg.needDays) return bad(`Trứng cần thêm ${egg.needDays - days} ngày học nữa mới nở.`);
+        if (pets.companions.length >= MAX_COMPANIONS) return bad("Nhà em đã đủ chỗ cho bạn đồng hành rồi!");
+        const line = pickHatchLine(`${session.code}:${me.id}:${egg.id}`, pets.companions.map((c) => c.line));
+        const companion = { id: randomUUID(), line: line.id, stage: 0 as const, energy: 0, hatchedDate: todayVn() };
+        pets.companions.push(companion);
+        pets.eggs = pets.eggs.filter((e) => e.id !== egg.id);
+        if (!pets.activeId) pets.activeId = companion.id;
+        return save({ hatched: companion });
+      }
+
+      const target = pets.companions.find((c) => c.id === body.id);
+
+      if (action === "petSetActive") {
+        if (!target) return bad("Không tìm thấy bạn đồng hành.", 404);
+        pets.activeId = target.id;
+        return save();
+      }
+
+      if (action === "petRename") {
+        if (!target) return bad("Không tìm thấy bạn đồng hành.", 404);
+        const name = typeof body.nickname === "string" ? body.nickname.trim().slice(0, 16) : "";
+        target.nickname = name || undefined;
+        return save();
+      }
+
+      if (action === "petEvolve") {
+        if (!target) return bad("Không tìm thấy bạn đồng hành.", 404);
+        const need = evolveNeed(target.stage);
+        const line = findPetLine(target.line);
+        if (!need || !line) return bad("Bạn này đã trưởng thành rồi!");
+        if (target.energy < need.energy) return bad(`Cần thêm ${need.energy - target.energy} năng lượng nữa.`);
+        const have = pets.crystals[line.element] ?? 0;
+        if (have < need.crystals) {
+          return bad(`Cần ${need.crystals} ${ELEMENT_INFO[line.element].crystalVi} (đang có ${have}).`);
+        }
+        pets.crystals[line.element] = have - need.crystals;
+        target.stage = (target.stage + 1) as 1 | 2;
+        target.energy = 0;
+        return save({ evolved: target });
+      }
+
+      if (action === "petBuyCrystal") {
+        const el = String(body.element ?? "") as PetElement;
+        if (!(el in ELEMENT_INFO)) return bad("Loại pha lê không hợp lệ.");
+        if ((wallet.stardust ?? 0) < CRYSTAL_DUST_COST) return bad(`Cần ${CRYSTAL_DUST_COST} bụi sao (đang có ${wallet.stardust ?? 0}).`);
+        wallet.stardust = (wallet.stardust ?? 0) - CRYSTAL_DUST_COST;
+        pets.crystals[el] = (pets.crystals[el] ?? 0) + 1;
+        return save();
+      }
+
+      const readMetrics = (): ChallengeMetrics => {
+        const raw = (body.metrics ?? {}) as Record<string, unknown>;
+        const m = {} as ChallengeMetrics;
+        for (const k of ["lookups", "flashcards", "games", "lessonParts", "explore", "gratitude", "xp", "stars", "bosses", "wordOfDay"] as const) {
+          m[k] = Math.max(0, Math.floor(Number(raw[k]) || 0));
+        }
+        m.studyDays = chestDayCount(wallet);
+        return m;
+      };
+
+      if (action === "petStartChallenge") {
+        if (pets.companions.length === 0) return bad("Em cần nở bạn đồng hành đầu tiên trước đã.");
+        if (pets.eggs.length > 0) return bad("Em đang có trứng chờ nở rồi.");
+        if (pets.challenge) return bad("Em đang làm thử thách rồi.");
+        pets.challenge = {
+          id: randomUUID(),
+          startedAt: Date.now(),
+          tasks: buildChallenge(`${session.code}:${me.id}:${pets.companions.length}`, me.grade, readMetrics()),
+        };
+        return save();
+      }
+
+      if (action === "petClaimChallenge") {
+        if (!pets.challenge) return bad("Em chưa bắt đầu thử thách.");
+        const m = readMetrics();
+        const left = pets.challenge.tasks.filter((t) => taskProgress(t, m) < t.target).length;
+        if (left > 0) return bad(`Còn ${left} thử thách chưa xong.`);
+        pets.challenge = undefined;
+        pets.eggs.push({ id: randomUUID(), source: "challenge", startDays: chestDayCount(wallet), needDays: NEXT_EGG_DAYS, createdAt: Date.now() });
+        return save({ egg: true });
+      }
+
+      return bad("Thao tác không hợp lệ.");
     }
 
     if (action === "redeem") {
@@ -938,6 +1112,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         wallet.entries = wallet.entries.slice(-MAX_WALLET_ENTRIES);
         wallet.earned += DEED_COINS;
         wallet.heartPieces = (wallet.heartPieces ?? 0) + 1;
+        feedPets(wallet, 1);
         let card: string | null = null;
         if (wallet.heartPieces >= HEART_PIECES_PER_CARD) {
           const picked = pickHeartCard(`${session.code}:${d.memberId}:${d.id}`, wallet.cards ?? {});

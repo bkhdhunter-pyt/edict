@@ -1,4 +1,16 @@
-import { ALBUMS, CARDS, RARITY_INFO, cardsInAlbum, isDeedOnly, type CardDef, type CardRarity } from "@/data/cards";
+import {
+  ALBUMS,
+  CARDS,
+  RARITY_INFO,
+  activeSeasons,
+  cardsInAlbum,
+  isDeedOnly,
+  seasonOfCard,
+  type CardDef,
+  type CardRarity,
+} from "@/data/cards";
+
+import type { PetState } from "@/lib/pets";
 
 /**
  * Tiền vàng, Rương Kho Báu, Cửa hàng đổi quà và giới hạn giờ học.
@@ -82,6 +94,10 @@ export interface Wallet {
   stardust?: number;
   /** Album đã hoàn thành (đã nhận thưởng) */
   albumsDone?: string[];
+  /** Bạn đồng hành: trứng, các bạn đã nở, pha lê tiến hoá */
+  pets?: PetState;
+  /** Những ngày đã gặp Vị khách lạ (giữ 40 ngày) */
+  visitorDays?: string[];
   /** Mảnh thẻ Trái tim vàng đang có (đủ 3 mảnh ghép thành 1 thẻ) */
   heartPieces?: number;
   /** Thẻ nhận được ở lần mở rương gần nhất (mở lại trong ngày vẫn thấy) */
@@ -107,7 +123,27 @@ const RARITY_ORDER: CardRarity[] = ["common", "rare", "epic", "legendary"];
  * Rút một thẻ: chọn độ hiếm theo tỉ lệ, rồi ưu tiên thẻ em chưa có (60%)
  * để album nhanh đầy, không bị trùng mãi.
  */
-export function rollCard(seed: string, owned: Record<string, number>, minRarity: CardRarity = "common"): CardDef {
+export function rollCard(
+  seed: string,
+  owned: Record<string, number>,
+  minRarity: CardRarity = "common",
+  date?: string
+): CardDef {
+  const seasons = date ? activeSeasons(date) : [];
+  const inSeason = (c: CardDef) => {
+    const s = seasonOfCard(c);
+    return !s || seasons.includes(s);
+  };
+  // Trong mùa lễ: 35% cơ hội rút thẳng thẻ của album mùa đó
+  if (seasons.length > 0 && seededUnit(`${seed}:season`) < 0.35) {
+    const seasonal = CARDS.filter((c) => {
+      const s = seasonOfCard(c);
+      return s && seasons.includes(s) && RARITY_ORDER.indexOf(c.rarity) >= RARITY_ORDER.indexOf(minRarity);
+    });
+    const fresh = seasonal.filter((c) => !owned[c.id]);
+    const list = fresh.length > 0 ? fresh : seasonal;
+    if (list.length > 0) return list[Math.floor(seededUnit(`${seed}:spick`) * list.length) % list.length];
+  }
   const allowed = RARITY_ORDER.slice(RARITY_ORDER.indexOf(minRarity));
   const total = allowed.reduce((s, r) => s + RARITY_INFO[r].percent, 0);
   let roll = seededUnit(`${seed}:rarity`) * total;
@@ -119,19 +155,19 @@ export function rollCard(seed: string, owned: Record<string, number>, minRarity:
     }
     roll -= RARITY_INFO[r].percent;
   }
-  const pool = CARDS.filter((c) => c.rarity === rarity && !isDeedOnly(c));
+  const pool = CARDS.filter((c) => c.rarity === rarity && !isDeedOnly(c) && inSeason(c));
   const fresh = pool.filter((c) => !owned[c.id]);
   const list = fresh.length > 0 && seededUnit(`${seed}:fresh`) < 0.6 ? fresh : pool;
   return list[Math.floor(seededUnit(`${seed}:pick`) * list.length) % list.length];
 }
 
 /** Cho thẻ vào ví: thẻ mới thì thêm vào album, thẻ trùng thì đổi ra bụi sao */
-export function addCardToWallet(wallet: Wallet, card: CardDef): CardDrop {
+export function addCardToWallet(wallet: Wallet, card: CardDef, dustMultiplier = 1): CardDrop {
   const cards = { ...(wallet.cards ?? {}) };
   const isNew = !cards[card.id];
   cards[card.id] = (cards[card.id] ?? 0) + 1;
   wallet.cards = cards;
-  const dust = isNew ? 0 : RARITY_INFO[card.rarity].dustValue;
+  const dust = isNew ? 0 : RARITY_INFO[card.rarity].dustValue * dustMultiplier;
   wallet.stardust = (wallet.stardust ?? 0) + dust;
   return { id: card.id, isNew, dust };
 }

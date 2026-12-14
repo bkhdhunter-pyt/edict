@@ -14,7 +14,11 @@ export interface AlbumDef {
   titleVi: string;
   /** Chỉ nhận được bằng việc tốt */
   deedOnly?: boolean;
+  /** Album theo mùa: chỉ rơi ra (và đổi bụi sao) trong mùa đó */
+  season?: SeasonId;
 }
+
+export type SeasonId = "tet" | "midautumn" | "winter";
 
 export interface CardDef {
   id: string;
@@ -45,7 +49,38 @@ export const ALBUMS: AlbumDef[] = [
     titleVi: "Trái Tim Vàng",
     deedOnly: true,
   },
+  { id: "tet", emoji: "🧧", nameVi: "Tết Nguyên Đán", nameEn: "Lunar New Year", titleVi: "Sứ Giả Mùa Xuân", season: "tet" },
+  { id: "midautumn", emoji: "🏮", nameVi: "Tết Trung thu", nameEn: "Mid-Autumn Festival", titleVi: "Chú Cuội Học Giỏi", season: "midautumn" },
+  { id: "winter", emoji: "❄️", nameVi: "Mùa đông diệu kỳ", nameEn: "Winter Wonders", titleVi: "Nhà Thám Hiểm Mùa Đông", season: "winter" },
 ];
+
+/** Ngày mùng 1 Tết và Rằm tháng Tám (âm lịch) theo dương lịch */
+const TET_DAYS = ["2026-02-17", "2027-02-06", "2028-01-26", "2029-02-13", "2030-02-03", "2031-01-23", "2032-02-11"];
+const MIDAUTUMN_DAYS = ["2026-09-25", "2027-09-15", "2028-10-03", "2029-09-22", "2030-09-12", "2031-10-01", "2032-09-19"];
+
+function dayDiff(a: string, b: string): number {
+  return Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000);
+}
+
+export const SEASON_INFO: Record<SeasonId, { vi: string; whenVi: string }> = {
+  tet: { vi: "Tết Nguyên Đán", whenVi: "2 tuần trước và sau Tết" },
+  midautumn: { vi: "Tết Trung thu", whenVi: "3 tuần trước Rằm tháng Tám" },
+  winter: { vi: "Mùa đông", whenVi: "1/12 – 6/1" },
+};
+
+/** Mùa đang diễn ra vào ngày `date` (YYYY-MM-DD) */
+export function activeSeasons(date: string): SeasonId[] {
+  const out: SeasonId[] = [];
+  if (TET_DAYS.some((d) => Math.abs(dayDiff(date, d)) <= 14)) out.push("tet");
+  if (MIDAUTUMN_DAYS.some((d) => { const k = dayDiff(date, d); return k >= -21 && k <= 3; })) out.push("midautumn");
+  const md = date.slice(5);
+  if (md >= "12-01" || md <= "01-06") out.push("winter");
+  return out;
+}
+
+export function seasonOfCard(card: CardDef): SeasonId | undefined {
+  return ALBUMS.find((a) => a.id === card.album)?.season;
+}
 
 /** Album Trái tim vàng: không có trong rương, không đổi bằng bụi sao — chỉ ghép từ việc tốt */
 export const HEART_ALBUM = "heart";
@@ -465,6 +500,108 @@ const ROWS: Record<string, Row[]> = {
       "Family love is shown in small things: a hug, helping with chores, or asking 'How was your day?'",
       "Yêu thương gia đình thể hiện qua điều nhỏ bé: một cái ôm, phụ giúp việc nhà, hay hỏi \"Hôm nay bố mẹ thế nào?\"",
       "Which is a way to show family love?", ["helping with chores", "playing games all night", "never talking"], "helping with chores"],
+  ],
+  tet: [
+    ["banhchung", "common", "🟩", "Square sticky rice cake", "Bánh chưng",
+      "Banh chung is a square cake made of sticky rice, green beans and pork, wrapped in dong leaves. The square shape stands for the Earth.",
+      "Bánh chưng làm từ gạo nếp, đậu xanh và thịt lợn, gói bằng lá dong. Hình vuông tượng trưng cho đất.",
+      "What does the square shape of banh chung stand for?", ["the Earth", "the Moon", "the sea"], "the Earth"],
+    ["luckymoney", "common", "🧧", "Lucky money", "Lì xì",
+      "At Tet, children get lucky money in red envelopes. Red is the colour of luck and happiness.",
+      "Ngày Tết, trẻ em được mừng tuổi bằng phong bao đỏ. Màu đỏ là màu của may mắn và hạnh phúc.",
+      "What colour are lucky money envelopes?", ["red", "black", "grey"], "red"],
+    ["peach", "common", "🌸", "Peach blossom", "Hoa đào",
+      "In the North of Viet Nam, families decorate their homes with pink peach blossoms at Tet.",
+      "Ở miền Bắc, các gia đình trang trí nhà bằng cành đào hồng ngày Tết.",
+      "Which flower do families in the North use at Tet?", ["peach blossom", "sunflower", "rose"], "peach blossom"],
+    ["apricot", "common", "🌼", "Yellow apricot blossom", "Hoa mai",
+      "In the South of Viet Nam, yellow apricot blossoms (hoa mai) bring the colour of spring at Tet.",
+      "Ở miền Nam, hoa mai vàng mang sắc xuân vào nhà ngày Tết.",
+      "What colour is hoa mai?", ["yellow", "blue", "purple"], "yellow"],
+    ["wishes", "rare", "🙇", "New Year wishes", "Chúc Tết",
+      "At Tet we visit relatives and say wishes like 'Happy New Year! I wish you good health!'",
+      "Ngày Tết, chúng ta đi thăm họ hàng và chúc: \"Chúc mừng năm mới! Chúc ông bà mạnh khỏe!\"",
+      "How do you say 'Chúc mừng năm mới' in English?", ["Happy New Year", "Happy birthday", "Good night"], "Happy New Year"],
+    ["fivefruit", "rare", "🍊", "Five-fruit tray", "Mâm ngũ quả",
+      "Families put a tray of five kinds of fruit on the altar. It shows the wish for a full and lucky year.",
+      "Các gia đình bày mâm ngũ quả trên bàn thờ, thể hiện mong ước một năm đủ đầy, may mắn.",
+      "How many kinds of fruit are on the tray?", ["three", "five", "ten"], "five"],
+    ["kitchengods", "epic", "🐟", "Kitchen Gods' Day", "Ông Công ông Táo",
+      "A week before Tet, families say goodbye to the Kitchen Gods. People release carp into rivers, because the gods ride carp to heaven.",
+      "Một tuần trước Tết, các gia đình tiễn ông Công ông Táo về trời. Người ta thả cá chép xuống sông vì ông Táo cưỡi cá chép bay lên trời.",
+      "Which animal do the Kitchen Gods ride?", ["a horse", "a carp", "an eagle"], "a carp"],
+    ["firstvisitor", "legendary", "🚪", "First footing", "Xông đất",
+      "The first person to visit a home in the New Year is very important. People believe a kind, cheerful visitor brings luck for the whole year.",
+      "Người đầu tiên đến nhà trong năm mới rất quan trọng. Người ta tin rằng một vị khách vui vẻ, tốt bụng sẽ mang may mắn cả năm.",
+      "Who should be the first visitor at Tet?", ["a kind, cheerful person", "nobody at all", "a stranger at midnight"], "a kind, cheerful person"],
+  ],
+  midautumn: [
+    ["lantern", "common", "🏮", "Star lantern", "Đèn ông sao",
+      "The star lantern has five points. Children carry it and parade around the street on the night of the full moon.",
+      "Đèn ông sao có năm cánh. Trẻ em cầm đèn rước quanh xóm vào đêm trăng rằm.",
+      "How many points does a star lantern have?", ["three", "five", "eight"], "five"],
+    ["mooncake", "common", "🥮", "Mooncake", "Bánh trung thu",
+      "Mooncakes are round like the full moon. There are two main kinds: baked cakes and soft white snow-skin cakes.",
+      "Bánh trung thu tròn như trăng rằm. Có hai loại chính: bánh nướng và bánh dẻo.",
+      "What shape is a mooncake usually?", ["round", "triangle", "star"], "round"],
+    ["fullmoon", "common", "🌕", "Full moon", "Trăng rằm",
+      "The Mid-Autumn Festival is on the 15th day of the 8th lunar month, when the moon is full and very bright.",
+      "Tết Trung thu vào ngày rằm tháng Tám âm lịch, khi trăng tròn và sáng nhất.",
+      "When is the Mid-Autumn Festival?", ["the 15th day of the 8th lunar month", "the 1st of January", "every Sunday"], "the 15th day of the 8th lunar month"],
+    ["liondance", "common", "🦁", "Lion dance", "Múa lân",
+      "In the lion dance, a big colourful lion jumps to the sound of drums. People believe it brings good luck.",
+      "Khi múa lân, chú lân sặc sỡ nhảy theo tiếng trống. Người ta tin múa lân mang lại may mắn.",
+      "What sound does the lion dance to?", ["drums", "a whistle", "rain"], "drums"],
+    ["cuoi", "rare", "🌳", "Cuoi and the banyan tree", "Chú Cuội cây đa",
+      "In a Vietnamese legend, Cuoi held onto a magic banyan tree that flew up to the moon. Look at the moon — some say you can see him!",
+      "Theo truyền thuyết, chú Cuội bám vào cây đa thần bay lên cung trăng. Nhìn lên trăng, có người bảo thấy cả chú Cuội!",
+      "Which tree flew to the moon with Cuoi?", ["a banyan tree", "a coconut tree", "a pine tree"], "a banyan tree"],
+    ["fivefruitmoon", "rare", "🍇", "Moon-watching party", "Phá cỗ trông trăng",
+      "Families make a tray of fruit, cakes and toys, then enjoy it together while watching the moon.",
+      "Các gia đình bày mâm cỗ hoa quả, bánh kẹo, đồ chơi rồi cùng nhau phá cỗ, ngắm trăng.",
+      "What do families do on Mid-Autumn night?", ["watch the moon together", "go to sleep early", "go swimming"], "watch the moon together"],
+    ["moonphases", "epic", "🌗", "Phases of the Moon", "Các pha của Mặt Trăng",
+      "The Moon does not make its own light. We see different shapes because sunlight lights up different parts of it. A full cycle takes about 29.5 days.",
+      "Mặt Trăng không tự phát sáng. Ta thấy trăng đổi hình vì ánh Mặt Trời chiếu sáng những phần khác nhau. Một chu kỳ dài khoảng 29,5 ngày.",
+      "Why does the Moon shine?", ["it reflects sunlight", "it is on fire", "it has lamps"], "it reflects sunlight"],
+    ["childrenfest", "legendary", "🎑", "Children's festival", "Tết thiếu nhi",
+      "Mid-Autumn is also called the Children's Festival in Viet Nam. It is a time for families to show love and care for children.",
+      "Ở Việt Nam, Trung thu còn được gọi là Tết thiếu nhi — dịp cả nhà dành tình yêu thương cho các bé.",
+      "What is another name for Mid-Autumn in Viet Nam?", ["the Children's Festival", "the Rain Festival", "the Fish Festival"], "the Children's Festival"],
+  ],
+  winter: [
+    ["snowflake", "common", "❄️", "Snowflake", "Bông tuyết",
+      "Almost every snowflake has six sides. Scientists say no two snowflakes are exactly the same.",
+      "Gần như mọi bông tuyết đều có sáu cánh. Các nhà khoa học nói không có hai bông tuyết nào giống hệt nhau.",
+      "How many sides does a snowflake usually have?", ["four", "six", "ten"], "six"],
+    ["polarbear", "common", "🐻‍❄️", "Polar bear", "Gấu Bắc Cực",
+      "A polar bear's fur looks white, but its skin is black. The black skin helps it stay warm in the sunshine.",
+      "Lông gấu Bắc Cực trông màu trắng nhưng da của nó lại màu đen, giúp giữ ấm dưới nắng.",
+      "What colour is a polar bear's skin?", ["white", "pink", "black"], "black"],
+    ["sapa", "common", "🏔️", "Frost in Sa Pa", "Băng giá Sa Pa",
+      "Sa Pa and Mau Son are some of the coldest places in Viet Nam. In very cold winters, they can even get snow!",
+      "Sa Pa và Mẫu Sơn thuộc những nơi lạnh nhất Việt Nam. Những mùa đông rất lạnh, nơi đây còn có tuyết rơi!",
+      "Where can it snow in Viet Nam?", ["Sa Pa", "Vung Tau", "Ca Mau"], "Sa Pa"],
+    ["hibernate", "common", "🐿️", "Hibernation", "Ngủ đông",
+      "Some animals, like hedgehogs and some bears, sleep through the cold winter. This is called hibernation.",
+      "Một số con vật như nhím và vài loài gấu ngủ suốt mùa đông lạnh giá. Đó gọi là ngủ đông.",
+      "What is hibernation?", ["sleeping through the winter", "swimming in the sea", "flying south"], "sleeping through the winter"],
+    ["migration", "rare", "🪿", "Bird migration", "Chim di cư",
+      "Many birds fly to warmer places in winter. Some fly thousands of kilometres and come back in spring.",
+      "Nhiều loài chim bay đến nơi ấm áp vào mùa đông. Có loài bay hàng nghìn cây số rồi quay lại vào mùa xuân.",
+      "Why do birds fly south in winter?", ["to find warmer places", "to see the snow", "to sleep"], "to find warmer places"],
+    ["shortday", "rare", "🌅", "The shortest day", "Ngày ngắn nhất năm",
+      "In Viet Nam, the shortest day of the year is around 21 or 22 December. After that, the days slowly get longer.",
+      "Ở Việt Nam, ngày ngắn nhất năm rơi vào khoảng 21 hoặc 22 tháng 12. Sau đó ngày dài dần ra.",
+      "When is the shortest day of the year in Viet Nam?", ["around 22 December", "around 1 June", "around 2 September"], "around 22 December"],
+    ["penguinhuddle", "epic", "🐧", "Penguin huddle", "Chim cánh cụt quây quần",
+      "Emperor penguins stand close together in a big group to stay warm. They take turns standing on the cold outside.",
+      "Chim cánh cụt hoàng đế đứng sát nhau thành nhóm lớn để giữ ấm, thay phiên nhau đứng ở rìa lạnh.",
+      "How do emperor penguins stay warm?", ["they stand close together", "they make a fire", "they wear coats"], "they stand close together"],
+    ["aurora", "legendary", "🌌", "Northern lights", "Cực quang",
+      "Near the North Pole, green and purple lights sometimes dance in the night sky. They are made when particles from the Sun hit our air.",
+      "Gần Bắc Cực, đôi khi có ánh sáng xanh, tím nhảy múa trên bầu trời đêm. Đó là khi các hạt từ Mặt Trời va vào bầu khí quyển.",
+      "What makes the northern lights?", ["particles from the Sun", "city lamps", "fireworks"], "particles from the Sun"],
   ],
 };
 
