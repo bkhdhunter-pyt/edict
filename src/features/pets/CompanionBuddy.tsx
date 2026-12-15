@@ -6,7 +6,7 @@ import { familyApi, type FamilySession } from "@/lib/familyClient";
 import { findPetLine } from "@/data/companions";
 import { visitorFor, type Visitor } from "@/data/visitors";
 import { specialDayFor } from "@/data/specialDays";
-import { BATTLE_EVENT, MOOD_EVENT, PETS_CHANGED_EVENT, PRAISE_EVENT, type MoodSignal, type PetState, type PraiseDetail } from "@/lib/pets";
+import { BATTLE_EVENT, MOOD_EVENT, PETS_CHANGED_EVENT, PRAISE_EVENT, type MoodSignal, type PetState, type PraiseDetail, shownStage } from "@/lib/pets";
 import { speakEnglishText } from "@/lib/sound";
 import { CompanionSprite, EggSprite, type PetMood } from "./CompanionSprite";
 
@@ -270,7 +270,7 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
         {hidden ? null : line && active ? (
           <button
             type="button"
-            aria-label={`Vuốt ve ${active.nickname || line.stages[active.stage][0]}`}
+            aria-label={`Vuốt ve ${active.nickname || line.stages[shownStage(active)][0]}`}
             onClick={() => {
               react("love");
               say({ en: line.likesEn, vi: line.likesVi, speak: true });
@@ -278,7 +278,7 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
             }}
             className="drop-shadow-md"
           >
-            <CompanionSprite key={moodKey} line={line} stage={active.stage} mood={shownMood} size={76} />
+            <CompanionSprite key={moodKey} line={line} stage={shownStage(active)} mood={shownMood} size={76} />
           </button>
         ) : egg ? (
           <div className="drop-shadow-md" title={`Trứng: ${Math.max(0, studyDays - egg.startDays)}/${egg.needDays} ngày học`}>

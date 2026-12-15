@@ -8,13 +8,17 @@ import { speakEnglishText } from "@/lib/sound";
 import { getTodayIso } from "@/lib/storage";
 import { WEEKLY_COINS, WEEKLY_DAYS_NEEDED, WEEKLY_XP } from "@/lib/rewards";
 import {
+  CHEST_QUESTS_NEEDED,
   CHEST_XP,
   MAX_STREAK_FREEZES,
-  QUEST_TARGETS,
+  QUESTS,
   WORD_OF_DAY_XP,
   ensureToday,
   getWordOfDay,
   isAllQuestsDone,
+  questValue,
+  questsDone,
+  type QuestTab,
 } from "./dailyQuest";
 
 interface DailyQuestCardProps {
@@ -24,7 +28,7 @@ interface DailyQuestCardProps {
   /** Tiến độ Rương Tuần (chỉ khi có hồ sơ gia đình) */
   weekly?: { days: number; claimed: boolean } | null;
   onClaimWeekly?: () => void;
-  onGoTo: (tab: "dictionary" | "flashcards" | "games" | "explore") => void;
+  onGoTo: (tab: QuestTab) => void;
   learnerGrade?: number;
 }
 
@@ -40,18 +44,8 @@ export const DailyQuestCard: React.FC<DailyQuestCardProps> = ({
   const quest = ensureToday(progress.dailyQuest);
   const wordOfDay = getWordOfDay(undefined, learnerGrade);
   const allDone = isAllQuestsDone(quest);
+  const doneCount = questsDone(quest);
   const freezeUsedToday = progress.lastFreezeUsedDate === getTodayIso();
-
-  const items: Array<{
-    label: string;
-    value: number;
-    target: number;
-    tab: "dictionary" | "flashcards" | "games";
-  }> = [
-    { label: "Tra từ mới", value: quest.lookups, target: QUEST_TARGETS.lookups, tab: "dictionary" },
-    { label: "Ôn thẻ Flashcard", value: quest.flashcards, target: QUEST_TARGETS.flashcards, tab: "flashcards" },
-    { label: "Thắng 1 Mini-Game", value: quest.games, target: QUEST_TARGETS.games, tab: "games" },
-  ];
 
   return (
     <section
@@ -79,34 +73,53 @@ export const DailyQuestCard: React.FC<DailyQuestCardProps> = ({
           </p>
         ) : null}
 
-        <ul className="mt-3 space-y-2">
-          {items.map((it) => {
-            const done = it.value >= it.target;
-            const pct = Math.min(100, Math.round((it.value / it.target) * 100));
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+            Chọn <strong>{CHEST_QUESTS_NEEDED} trong {QUESTS.length}</strong> thử thách em thích để mở Rương Kho Báu.
+          </p>
+          <span
+            aria-label={`Đã xong ${doneCount} thử thách`}
+            className={`rounded-full px-3 py-1 text-xs font-extrabold ${allDone ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" : "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200"}`}
+          >
+            {allDone ? "✓ " : ""}
+            {Math.min(doneCount, CHEST_QUESTS_NEEDED)}/{CHEST_QUESTS_NEEDED}
+            {doneCount > CHEST_QUESTS_NEEDED ? ` · xong ${doneCount} thử thách 🌟` : ""}
+          </span>
+        </div>
+
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {QUESTS.map((q) => {
+            const value = questValue(quest, q.id);
+            const done = value >= q.target;
+            const pct = Math.min(100, Math.round((value / q.target) * 100));
             return (
-              <li key={it.label}>
+              <li key={q.id}>
                 <button
                   type="button"
-                  onClick={() => onGoTo(it.tab)}
-                  className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-sky-50 dark:hover:bg-slate-800"
+                  onClick={() => (q.tab === "wordOfDay" ? onOpenWordOfDay() : onGoTo(q.tab))}
+                  title={`Đi tới: ${q.hint}`}
+                  className={`flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-2xl border-2 px-2.5 py-2 text-left transition ${
+                    done
+                      ? "border-emerald-200 bg-emerald-50/80 dark:border-emerald-800 dark:bg-emerald-950/30"
+                      : "border-slate-200 hover:border-sky-300 hover:bg-sky-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                  }`}
                 >
+                  <span className="text-xl" aria-hidden="true">{q.emoji}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold leading-tight text-slate-800 dark:text-slate-100">{q.label}</span>
+                    {q.target > 1 ? (
+                      <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        <span className={`block h-full rounded-full ${done ? "bg-emerald-500" : "bg-sky-500"}`} style={{ width: `${pct}%` }} />
+                      </span>
+                    ) : null}
+                  </span>
                   {done ? (
-                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" aria-label="Đã xong" />
                   ) : (
-                    <span className="h-5 w-5 shrink-0 rounded-full border-2 border-slate-300 dark:border-slate-600" />
+                    <span className="shrink-0 text-xs font-extrabold text-slate-500 dark:text-slate-400">
+                      {Math.min(value, q.target)}/{q.target}
+                    </span>
                   )}
-                  <span className="w-36 shrink-0 text-sm font-bold text-slate-800 dark:text-slate-100">
-                    {it.label}
-                  </span>
-                  <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <span
-                      className={`block h-full rounded-full ${done ? "bg-emerald-500" : "bg-sky-500"}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </span>
-                  <span className="w-10 text-right text-xs font-extrabold text-slate-600 dark:text-slate-300">
-                    {Math.min(it.value, it.target)}/{it.target}
-                  </span>
                 </button>
               </li>
             );
@@ -128,7 +141,7 @@ export const DailyQuestCard: React.FC<DailyQuestCardProps> = ({
             ? "Đã mở rương hôm nay — hẹn gặp em ngày mai!"
             : allDone
               ? `Mở Rương Kho Báu (1–5 🪙 · +${CHEST_XP} XP · 1 Băng Giữ Lửa)`
-              : "Hoàn thành 3 nhiệm vụ để mở Rương Kho Báu"}
+              : `Hoàn thành ${CHEST_QUESTS_NEEDED}/${QUESTS.length} thử thách để mở Rương Kho Báu (còn ${CHEST_QUESTS_NEEDED - doneCount})`}
         </button>
 
         {weekly ? (

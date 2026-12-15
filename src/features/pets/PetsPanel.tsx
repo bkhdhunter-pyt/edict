@@ -17,9 +17,11 @@ import {
   CHALLENGE_INFO,
   CRYSTAL_DUST_COST,
   EVOLVE_ENERGY,
+  canEvolve,
   clientMetrics,
   emitPetsChanged,
   evolveNeed,
+  shownStage,
   taskProgress,
   type Companion,
   type PetState,
@@ -40,7 +42,7 @@ interface View {
 }
 
 function petName(c: Companion, line: PetLine): string {
-  return c.nickname || line.stages[c.stage][0];
+  return c.nickname || line.stages[shownStage(c)][0];
 }
 
 export const PetsPanel: React.FC<{
@@ -55,6 +57,8 @@ export const PetsPanel: React.FC<{
   const [ceremony, setCeremony] = useState<{ kind: "hatch" | "evolve"; line: PetLine; stage: 0 | 1 | 2 } | null>(null);
   const [petMood, setPetMood] = useState<PetMood>("idle");
   const [profile, setProfile] = useState<{ line: PetLine; stage: 0 | 1 | 2; nickname?: string } | null>(null);
+  /** Vừa tặng pha lê xong và bạn ấy đủ điều kiện: hỏi bé dùng ngay hay giữ */
+  const [evolveAsk, setEvolveAsk] = useState<string | null>(null);
   const combo = useAttackCombo(soundEnabled);
 
   const call = useCallback(
@@ -118,6 +122,7 @@ export const PetsPanel: React.FC<{
   };
 
   const evolve = async (c: Companion) => {
+    setEvolveAsk(null);
     const res = await call<View & { evolved: Companion }>("petEvolve", { id: c.id });
     if (res?.evolved) {
       const line = findPetLine(res.evolved.line);
@@ -125,6 +130,23 @@ export const PetsPanel: React.FC<{
       emitPetsChanged();
     }
   };
+
+  const giveCrystal = async (c: Companion) => {
+    const res = await call<View & { given?: { id: string; element: PetElement } }>("petGiveCrystal", { id: c.id });
+    if (!res?.given) return;
+    const updated = res.pets.companions.find((x) => x.id === c.id);
+    const line = findPetLine(c.line);
+    if (!updated || !line) return;
+    playUiTone("xp", soundEnabled);
+    if (canEvolve(updated, res.pets.crystals, line.element)) {
+      setEvolveAsk(updated.id);
+    } else {
+      setMsg({ text: `💎 Đã cất 1 ${ELEMENT_INFO[line.element].crystalVi} vào túi cho ${petName(updated, line)}. Khi đủ năng lượng, em chọn tiến hoá lúc nào cũng được!`, ok: true });
+    }
+  };
+  const askCompanion = evolveAsk ? pets.companions.find((c) => c.id === evolveAsk) : undefined;
+  const askLine = askCompanion ? findPetLine(askCompanion.line) : undefined;
+  const gifts = pets.giftCrystals ?? 0;
 
   const seen = new Map<string, number>();
   for (const c of pets.companions) seen.set(c.line, Math.max(seen.get(c.line) ?? -1, c.stage));
@@ -149,7 +171,7 @@ export const PetsPanel: React.FC<{
                 <CompanionSprite
                   key={combo.mood !== "idle" ? `c-${combo.mood}` : petMood}
                   line={activeLine}
-                  stage={active.stage}
+                  stage={shownStage(active)}
                   mood={combo.mood !== "idle" ? combo.mood : petMood}
                   size={190}
                 />
@@ -166,7 +188,7 @@ export const PetsPanel: React.FC<{
                   </button>
                   <button
                     type="button"
-                    onClick={() => setProfile({ line: activeLine, stage: active.stage, nickname: active.nickname })}
+                    onClick={() => setProfile({ line: activeLine, stage: shownStage(active), nickname: active.nickname })}
                     className="clay-btn-ghost px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200"
                   >
                     📋 Hồ sơ
@@ -185,6 +207,7 @@ export const PetsPanel: React.FC<{
                 crystals={pets.crystals[activeLine.element] ?? 0}
                 busy={busy}
                 onEvolve={() => void evolve(active)}
+                onShowStage={(stage) => void call("petShowStage", { id: active.id, stage }).then(() => emitPetsChanged())}
                 onRename={(nickname) => void call("petRename", { id: active.id, nickname }).then(() => emitPetsChanged())}
               />
             ) : (
@@ -240,6 +263,77 @@ export const PetsPanel: React.FC<{
           </div>
         </div>
       </div>
+
+      {/* Vừa tặng pha lê: dùng ngay hay giữ */}
+      {askCompanion && askLine ? (
+        <div role="dialog" aria-label="Tiến hoá ngay hay giữ" className="clay-card flex flex-wrap items-center gap-4 border-violet-300 bg-violet-50/80 p-5 dark:bg-violet-950/30">
+          <CompanionSprite line={askLine} stage={shownStage(askCompanion)} mood="excited" size={90} />
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-extrabold text-violet-900 dark:text-violet-100">
+              ✨ {petName(askCompanion, askLine)} đã đủ để tiến hoá thành {askLine.stages[askCompanion.stage + 1]?.[0]}!
+            </p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Em muốn dùng pha lê ngay, hay cất trong túi để giữ bạn ấy ở dạng {STAGE_VI[askCompanion.stage].toLowerCase()} thêm một thời gian? Lúc nào đổi ý cũng được.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" disabled={busy} onClick={() => void evolve(askCompanion)} className="clay-btn-gold px-4 py-2 text-sm">
+                Tiến hoá ngay ✨
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setEvolveAsk(null);
+                  setMsg({ text: `🎒 Pha lê đã cất trong túi. ${petName(askCompanion, askLine)} vẫn ở dạng em thích nhé!`, ok: true });
+                }}
+                className="clay-btn-ghost px-4 py-2 text-sm text-slate-700 dark:text-slate-200"
+              >
+                Giữ lại để sau 🎒
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Pha lê Cầu Vồng chờ chọn bạn nhận */}
+      {gifts > 0 ? (
+        <div className="clay-card p-5">
+          <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">🌈 Em có {gifts} Pha lê Cầu Vồng</h3>
+          <p className="text-xs text-slate-500">
+            {pets.companions.length > 1
+              ? "Chọn bạn đồng hành nhận pha lê: pha lê sẽ đổi màu thành đúng hệ của bạn ấy và được cất trong túi. Em dùng để tiến hoá ngay hoặc giữ lại tuỳ em."
+              : pets.companions.length === 1
+                ? "Tặng cho bạn đồng hành để pha lê đổi thành đúng hệ của bạn ấy, hoặc cứ để đây — sau này có thêm bạn mới, em chọn tặng bạn khác cũng được."
+                : "Pha lê được cất giữ cẩn thận. Khi trứng nở, em tặng cho bạn đồng hành đầu tiên nhé!"}
+          </p>
+          {pets.companions.length > 0 ? (
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+              {pets.companions.map((c) => {
+                const line = findPetLine(c.line);
+                if (!line) return null;
+                const need = evolveNeed(c.stage);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void giveCrystal(c)}
+                    className="flex flex-col items-center rounded-2xl border-2 border-transparent bg-slate-50 p-2 text-center hover:border-violet-300 dark:bg-slate-800/60"
+                  >
+                    <CompanionSprite line={line} stage={shownStage(c)} size={64} animate={false} />
+                    <span className="w-full truncate text-xs font-extrabold text-slate-800 dark:text-slate-100">{petName(c, line)}</span>
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {ELEMENT_INFO[line.element].emoji} {pets.crystals[line.element] ?? 0}
+                      {need ? `/${need.crystals} pha lê` : " · đã trưởng thành"}
+                    </span>
+                    <span className="mt-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-extrabold text-violet-800">Tặng 🌈</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Trứng */}
       {pets.eggs.length > 0 ? (
@@ -358,16 +452,26 @@ export const PetsPanel: React.FC<{
                     className="flex flex-col items-center"
                     aria-label={isActive ? `${petName(c, line)} đang đi cùng` : `Chọn ${petName(c, line)} đi cùng`}
                   >
-                    <CompanionSprite line={line} stage={c.stage} size={90} mood={isActive ? "happy" : "idle"} animate={isActive} />
+                    <CompanionSprite line={line} stage={shownStage(c)} size={90} mood={isActive ? "happy" : "idle"} animate={isActive} />
                     <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{petName(c, line)}</span>
                     <span className="text-[11px] font-semibold text-slate-500">
                       {ELEMENT_INFO[line.element].emoji} {STAGE_VI[c.stage]}
                     </span>
                     {isActive ? <span className="text-[11px] font-extrabold text-sky-600">Đang đi cùng</span> : null}
                   </button>
+                  {canEvolve(c, pets.crystals, line.element) ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setEvolveAsk(c.id)}
+                      className="mt-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 hover:bg-amber-200"
+                    >
+                      ✨ Đủ để tiến hoá
+                    </button>
+                  ) : null}
                   <button
                     type="button"
-                    onClick={() => setProfile({ line, stage: c.stage, nickname: c.nickname })}
+                    onClick={() => setProfile({ line, stage: shownStage(c), nickname: c.nickname })}
                     className="mt-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold text-violet-700 hover:bg-violet-100 dark:text-violet-300"
                   >
                     📋 Hồ sơ
@@ -383,7 +487,7 @@ export const PetsPanel: React.FC<{
       <div className="clay-card p-5">
         <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">💎 Pha lê tiến hoá</h3>
         <p className="text-xs text-slate-500">
-          Mỗi Rương Tuần tặng 1 pha lê đúng hệ của bạn đang đi cùng. Rô-bốt hệ Kim còn nhận Bánh Răng Bạc khi được bảo dưỡng đều. Có thể đổi {CRYSTAL_DUST_COST} bụi sao lấy 1 pha lê (đang có ✨ {view.stardust}).
+          Mỗi Rương Tuần tặng 1 Pha lê Cầu Vồng — em chọn bạn nhận. Pha lê cất trong túi, em dùng tiến hoá lúc nào tuỳ em. Rô-bốt hệ Kim còn nhận Bánh Răng Bạc khi được bảo dưỡng đều. Có thể đổi {CRYSTAL_DUST_COST} bụi sao lấy 1 pha lê (đang có ✨ {view.stardust}).
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(Object.keys(ELEMENT_INFO) as PetElement[]).map((el) => (
@@ -443,6 +547,7 @@ export const PetsPanel: React.FC<{
           <li>
             Tiến hoá lần 1 cần {EVOLVE_ENERGY[0]} năng lượng + 1 pha lê cùng hệ; lần 2 cần {EVOLVE_ENERGY[1]} năng lượng + 2 pha lê.
           </li>
+          <li>Pha lê không tự dùng: bé thích bạn mình ở dạng nhỏ thì cứ giữ pha lê trong túi. Đã tiến hoá rồi vẫn chọn lại được dạng cũ để hiển thị.</li>
           <li>Từ bạn thứ hai: vượt qua 10 thử thách học tập để nhận trứng mới (nở sau 3 ngày học).</li>
           <li>Tỉ lệ nở: Thường gặp 70% · Hiếm 25% · Siêu hiếm 5%. Trứng ưu tiên loài em chưa có.</li>
           <li>Có 10 hệ. Năm hệ Kim – Lá (Mộc) – Nước (Thuỷ) – Lửa (Hoả) – Đất (Thổ) khắc nhau theo vòng Ngũ hành; xem hồ sơ để biết bạn mình có lợi thế trước hệ nào.</li>
@@ -475,12 +580,14 @@ const ActiveInfo: React.FC<{
   crystals: number;
   busy: boolean;
   onEvolve: () => void;
+  onShowStage: (stage: 0 | 1 | 2) => void;
   onRename: (name: string) => void;
-}> = ({ c, line, crystals, busy, onEvolve, onRename }) => {
+}> = ({ c, line, crystals, busy, onEvolve, onShowStage, onRename }) => {
   const need = evolveNeed(c.stage);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(c.nickname ?? "");
-  const [vi, en] = line.stages[c.stage];
+  const shown = shownStage(c);
+  const [vi, en] = line.stages[shown];
   const ready = need ? c.energy >= need.energy && crystals >= need.crystals : false;
   return (
     <div className="mt-2 space-y-3">
@@ -516,13 +623,36 @@ const ActiveInfo: React.FC<{
           <span className="rounded-full px-2 py-0.5 text-white" style={{ background: ELEMENT_INFO[line.element].color }}>
             {ELEMENT_INFO[line.element].emoji} Hệ {ELEMENT_INFO[line.element].vi}
           </span>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{STAGE_VI[c.stage]}</span>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{STAGE_VI[shown]}</span>
           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">{RARITY_VI[line.rarity]}</span>
         </p>
         <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
           💬 &quot;{line.likesEn}&quot; <span className="text-slate-500">— {line.likesVi}</span>
         </p>
       </div>
+
+      {c.stage > 0 ? (
+        <div className="rounded-2xl bg-sky-50 p-3 dark:bg-sky-950/30">
+          <p className="text-xs font-extrabold text-sky-900 dark:text-sky-200">🪞 Dạng hiển thị — em thích dạng nào thì chọn dạng đó</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {([0, 1, 2] as const)
+              .filter((st) => st <= c.stage)
+              .map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  disabled={busy || st === shown}
+                  aria-pressed={st === shown}
+                  onClick={() => onShowStage(st)}
+                  className={`flex flex-col items-center rounded-2xl border-2 px-2 py-1 text-[11px] font-extrabold ${st === shown ? "border-sky-500 bg-white text-sky-800 dark:bg-slate-900 dark:text-sky-200" : "border-transparent bg-white/60 text-slate-600 hover:border-sky-300 dark:bg-slate-900/60 dark:text-slate-300"}`}
+                >
+                  <CompanionSprite line={line} stage={st} size={56} animate={false} />
+                  {STAGE_VI[st]}
+                </button>
+              ))}
+          </div>
+        </div>
+      ) : null}
 
       {need ? (
         <div className="rounded-2xl bg-violet-50 p-3 dark:bg-violet-950/30">
@@ -546,6 +676,11 @@ const ActiveInfo: React.FC<{
           >
             {ready ? "Tiến hoá ngay! ✨" : "Chưa đủ để tiến hoá"}
           </button>
+          {ready ? (
+            <p className="mt-1.5 text-[11px] font-semibold text-slate-500">
+              Chưa muốn lớn? Cứ để pha lê trong túi — {vi} sẽ ở dạng này tới khi em bấm tiến hoá.
+            </p>
+          ) : null}
         </div>
       ) : (
         <p className="rounded-2xl bg-amber-50 p-3 text-sm font-extrabold text-amber-900">🌟 {vi} đã trưởng thành! Cảm ơn em đã học chăm chỉ.</p>

@@ -22,6 +22,8 @@ export interface Companion {
   energy: number;
   nickname?: string;
   hatchedDate: string;
+  /** Dạng bé muốn hiển thị (bé thích dạng nhỏ thì vẫn giữ được sau khi tiến hoá) */
+  shownStage?: 0 | 1 | 2;
 }
 
 export type ChallengeType =
@@ -54,6 +56,8 @@ export interface PetState {
   companions: Companion[];
   activeId?: string;
   crystals: Partial<Record<PetElement, number>>;
+  /** Pha lê Cầu Vồng chưa chọn bạn nhận (từ Rương Tuần) — bé tặng cho bạn nào thì thành pha lê hệ của bạn đó */
+  giftCrystals?: number;
   challenge?: PetChallenge;
   /** Bảo dưỡng rô-bốt hệ Kim theo mã bạn đồng hành */
   robotCare?: Record<string, RobotCare>;
@@ -69,6 +73,18 @@ export const MAX_COMPANIONS = 40;
 
 export function emptyPetState(): PetState {
   return { eggs: [], companions: [], crystals: {} };
+}
+
+/** Dạng đang hiển thị: không vượt quá dạng đã đạt */
+export function shownStage(c: Pick<Companion, "stage" | "shownStage">): 0 | 1 | 2 {
+  const s = c.shownStage ?? c.stage;
+  return (s > c.stage ? c.stage : s < 0 ? 0 : s) as 0 | 1 | 2;
+}
+
+/** Bạn này đã đủ năng lượng + pha lê để tiến hoá chưa */
+export function canEvolve(c: Companion, crystals: Partial<Record<PetElement, number>>, element: PetElement): boolean {
+  const need = evolveNeed(c.stage);
+  return Boolean(need && c.energy >= need.energy && (crystals[element] ?? 0) >= need.crystals);
 }
 
 export function evolveNeed(stage: number): { energy: number; crystals: number } | null {

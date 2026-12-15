@@ -93,11 +93,21 @@ const CALL_TIMEOUT_MS = 20_000;
 /** Model chính chưa trả lời sau chừng này thì gọi thêm model dự phòng chạy song song */
 const HEDGE_AFTER_MS = 6_000;
 
+/** Một khối nội dung gửi kèm: chữ, tài liệu PDF hoặc ảnh (base64) */
+export type InputBlock =
+  | { type: "text"; text: string }
+  | { type: "document"; data: string; mime_type: string }
+  | { type: "image"; data: string; mime_type: string };
+
 interface StructuredRequest {
   systemInstruction: string;
-  input: string;
+  input: string | InputBlock[];
   schema: Record<string, unknown>;
   maxOutputTokens?: number;
+  /** Hạn chờ mỗi lần gọi (mặc định 20 giây) */
+  timeoutMs?: number;
+  /** Sau chừng này mà model chính chưa xong thì gọi thêm model dự phòng (mặc định 6 giây) */
+  hedgeAfterMs?: number;
 }
 
 function isThinkingConfigError(err: unknown): boolean {
@@ -114,7 +124,8 @@ async function callModel(
   const base = {
     model,
     system_instruction: req.systemInstruction,
-    input: req.input,
+    // Thư viện chấp nhận chuỗi hoặc danh sách khối nội dung (chữ / tài liệu / ảnh)
+    input: req.input as string,
     store: false,
     response_format: {
       type: "text" as const,
@@ -122,7 +133,7 @@ async function callModel(
       schema: req.schema,
     },
   };
-  const options = { timeout_ms: CALL_TIMEOUT_MS, maxRetries: 0, signal };
+  const options = { timeout_ms: req.timeoutMs ?? CALL_TIMEOUT_MS, maxRetries: 0, signal };
   try {
     const res = await client.interactions.create(
       {
@@ -203,7 +214,7 @@ export function generateStructuredJson(
       run(GEMINI_FALLBACK_MODEL);
     };
 
-    const timer = setTimeout(startFallback, HEDGE_AFTER_MS);
+    const timer = setTimeout(startFallback, req.hedgeAfterMs ?? HEDGE_AFTER_MS);
     run(GEMINI_MODEL);
   });
 }

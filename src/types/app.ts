@@ -166,6 +166,8 @@ export interface DailyQuestState {
   games: number;
   chestClaimed: boolean;
   wordOfDayDone: boolean;
+  /** Số lần làm các thử thách khác trong ngày (khám phá, bài học, học bài...) */
+  extra?: Partial<Record<string, number>>;
 }
 
 export interface LevelRankInfo {

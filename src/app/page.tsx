@@ -22,9 +22,11 @@ import {
   GraduationCap,
   HeartHandshake,
   PawPrint,
+  BookOpen,
 } from "lucide-react";
 import { ExplorePanel } from "@/features/explore/ExplorePanel";
 import { PetsPanel } from "@/features/pets/PetsPanel";
+import { StudyPanel } from "@/features/study/StudyPanel";
 import { CompanionBuddy } from "@/features/pets/CompanionBuddy";
 import { GRATITUDE_XP } from "@/features/explore/GratitudeJournal";
 import type { GratitudeEntry } from "@/types/app";
@@ -130,6 +132,8 @@ import {
   ensureToday,
   getWordOfDay,
   isAllQuestsDone,
+  bumpExtraQuest,
+  type ExtraQuestId,
 } from "@/features/quests/dailyQuest";
 import confetti, { EFFECTS_CHANGED, isLightEffects, setLightEffects } from "@/lib/effects";
 
@@ -186,6 +190,7 @@ const PersonalNotebookPanel = dynamic(
 type NavTab =
   | "dictionary"
   | "lessons"
+  | "study"
   | "islands"
   | "flashcards"
   | "games"
@@ -637,6 +642,15 @@ export default function HomePage(): React.JSX.Element {
     []
   );
 
+  /** Đếm một thử thách hằng ngày (khám phá, bài học, học bài...) */
+  const bumpQuest = useCallback((id: ExtraQuestId) => {
+    setProgress((prev) => {
+      const updated: LearnerProgress = { ...prev, dailyQuest: bumpExtraQuest(prev.dailyQuest, id) };
+      saveProgress(updated);
+      return updated;
+    });
+  }, []);
+
   const handleCompleteIslandGame = useCallback(
     (islandId: string, starsEarned: number, xpEarned: number, gameMode: "quiz" | "match" = "quiz") => {
       setProgress((prev) => {
@@ -715,6 +729,7 @@ export default function HomePage(): React.JSX.Element {
         return updated;
       });
       if (percent >= LESSON_PASS) {
+        bumpQuest("lesson");
         const names: Record<LessonPart, string> = {
           vocab: "Từ vựng",
           grammar: "Mẫu câu",
@@ -732,7 +747,7 @@ export default function HomePage(): React.JSX.Element {
         );
       }
     },
-    [awardXp, progress.lessonScores]
+    [awardXp, bumpQuest, progress.lessonScores]
   );
 
   const handleBossResult = useCallback(
@@ -825,8 +840,9 @@ export default function HomePage(): React.JSX.Element {
         return updated;
       });
       awardXp(xp, reason, undefined, `explore:${today}`);
+      bumpQuest("explore");
     },
-    [awardXp]
+    [awardXp, bumpQuest]
   );
 
   const handleSaveGratitude = useCallback(
@@ -840,9 +856,12 @@ export default function HomePage(): React.JSX.Element {
         saveProgress(updated);
         return updated;
       });
-      if (first) awardXp(GRATITUDE_XP, "Nhật ký biết ơn", undefined, `gratitude:${entry.date}`);
+      if (first) {
+        awardXp(GRATITUDE_XP, "Nhật ký biết ơn", undefined, `gratitude:${entry.date}`);
+        bumpQuest("gratitude");
+      }
     },
-    [awardXp]
+    [awardXp, bumpQuest]
   );
 
   const handleStudyMinutes = useCallback((date: string, minutes: number) => {
@@ -983,6 +1002,7 @@ export default function HomePage(): React.JSX.Element {
   }> = [
     { id: "dictionary", label: "Tra Từ AI", icon: Search },
     { id: "lessons", label: "Bài Học", icon: GraduationCap },
+    { id: "study", label: "Học Bài", icon: BookOpen },
     { id: "islands", label: "Đảo Từ Vựng", icon: Compass },
     { id: "flashcards", label: "3D Flashcard", icon: Layers },
     { id: "games", label: "Mini-Game", icon: Gamepad2 },
@@ -1310,7 +1330,10 @@ export default function HomePage(): React.JSX.Element {
             customApiKey={customApiKey}
             onOpenSettings={() => setActiveTab("notebook")}
             soundEnabled={progress.soundEnabled}
-            onEarnXp={(amt, reason, key) => awardXp(amt, reason, undefined, key)}
+            onEarnXp={(amt, reason, key) => {
+              awardXp(amt, reason, undefined, key);
+              bumpQuest("tutor");
+            }}
             learnerGrade={session?.member.grade}
           />
         ) : null}
@@ -1368,6 +1391,18 @@ export default function HomePage(): React.JSX.Element {
             }}
           />
         ) : null}
+        {activeTab === "study" ? (
+          <StudyPanel
+            owner={session ? `${session.code}:${session.member.id}` : "guest"}
+            grade={session?.member.grade}
+            customApiKey={customApiKey}
+            soundEnabled={progress.soundEnabled}
+            onRunComplete={({ docId, title, correct, total }) => {
+              awardXp(15 + correct * 2, `Học Bài: ${title.slice(0, 40)}`, undefined, activityKey("study", docId));
+              if (total >= 5) bumpQuest("study");
+            }}
+          />
+        ) : null}
         {activeTab === "pets" ? (
           <PetsPanel
             key={session?.member.id ?? "guest"}
@@ -1409,9 +1444,10 @@ export default function HomePage(): React.JSX.Element {
             session={session}
             soundEnabled={progress.soundEnabled}
             xpHistory={progress.xpHistory}
-            onEarnXp={(amt, reason, key) =>
-              awardXp(amt, reason, key.startsWith("duelwin:") ? undefined : "gamesWon", key)
-            }
+            onEarnXp={(amt, reason, key) => {
+              awardXp(amt, reason, key.startsWith("duelwin:") ? undefined : "gamesWon", key);
+              if (!key.startsWith("duelwin:")) bumpQuest("arena");
+            }}
           />
         ) : null}
         {activeTab === "family" ? (

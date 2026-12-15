@@ -72,6 +72,7 @@ import {
   emptyPetState,
   energyCap,
   evolveNeed,
+  shownStage,
   pickHatchLine,
   taskProgress,
   type ChallengeMetrics,
@@ -284,11 +285,6 @@ function feedPets(wallet: Wallet, amount: number): void {
   const c = wallet.pets.companions.find((x) => x.id === wallet.pets?.activeId);
   if (!c) return;
   c.energy = Math.min(energyCap(c.stage), c.energy + amount);
-}
-
-function activeElement(wallet: Wallet): PetElement | null {
-  const c = wallet.pets?.companions.find((x) => x.id === wallet.pets?.activeId);
-  return c ? findPetLine(c.line)?.element ?? null : null;
 }
 
 function petView(wallet: Wallet) {
@@ -560,7 +556,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           const w = await kv.get<Wallet>(walletKey(session.code, m.id));
           const list = w?.pets?.companions ?? [];
           const c = list.find((x) => x.id === w?.pets?.activeId) ?? list[0];
-          companions[m.id] = c ? { line: c.line, stage: c.stage, ...(c.nickname ? { nickname: c.nickname } : {}) } : null;
+          companions[m.id] = c ? { line: c.line, stage: shownStage(c), ...(c.nickname ? { nickname: c.nickname } : {}) } : null;
         })
       );
       return NextResponse.json({
@@ -817,10 +813,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       );
       wallet.lastCard = { ...weeklyDrop, date: today, source: "weekly" };
       feedPets(wallet, 2);
-      if (wallet.pets) {
-        const el = activeElement(wallet) ?? (Object.keys(ELEMENT_INFO) as PetElement[])[Math.floor(Math.random() * Object.keys(ELEMENT_INFO).length)];
-        wallet.pets.crystals[el] = (wallet.pets.crystals[el] ?? 0) + 1;
-      }
+      // Pha lê Cầu Vồng: bé tự chọn tặng cho bạn đồng hành nào (dùng ngay hoặc cất lại)
+      if (wallet.pets) wallet.pets.giftCrystals = (wallet.pets.giftCrystals ?? 0) + 1;
       await kv.set(walletKey(session.code, session.memberId), wallet);
       return NextResponse.json({
         coins: WEEKLY_COINS,
@@ -1023,7 +1017,28 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         pets.crystals[line.element] = have - need.crystals;
         target.stage = (target.stage + 1) as 1 | 2;
         target.energy = 0;
+        target.shownStage = undefined;
         return save({ evolved: target });
+      }
+
+      /* Tặng Pha lê Cầu Vồng cho một bạn: thành pha lê đúng hệ của bạn ấy, cất trong túi */
+      if (action === "petGiveCrystal") {
+        if (!target) return bad("Không tìm thấy bạn đồng hành.", 404);
+        const line = findPetLine(target.line);
+        if (!line) return bad("Không tìm thấy bạn đồng hành.", 404);
+        if ((pets.giftCrystals ?? 0) < 1) return bad("Em chưa có Pha lê Cầu Vồng nào.");
+        pets.giftCrystals = (pets.giftCrystals ?? 0) - 1;
+        pets.crystals[line.element] = (pets.crystals[line.element] ?? 0) + 1;
+        return save({ given: { id: target.id, element: line.element } });
+      }
+
+      /* Chọn dạng hiển thị: bé thích dạng nhỏ thì giữ, vẫn không mất tiến hoá */
+      if (action === "petShowStage") {
+        if (!target) return bad("Không tìm thấy bạn đồng hành.", 404);
+        const st = Number(body.stage);
+        if (!Number.isInteger(st) || st < 0 || st > target.stage) return bad("Bạn ấy chưa đạt dạng này.");
+        target.shownStage = st === target.stage ? undefined : (st as 0 | 1 | 2);
+        return save();
       }
 
       if (action === "petRobotCare" || action === "petRobotPuzzle") {

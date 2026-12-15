@@ -238,3 +238,23 @@ Lớp 3–5 đọc 3 câu đơn giản; lớp 6–9 đọc đoạn 5–6 câu, c
 - Nhà có từ 2 bé trở lên: tuần nào **mọi bé** đều mở Rương Kho Báu ít nhất **4 ngày** (thứ Hai – Chủ nhật) thì **mỗi bé tự mở phần của mình, +3 tiền vàng**.
 - Trang Kho Báu hiện thanh tiến độ của từng bạn trong nhà (chỉ tên, ảnh đại diện, số ngày), không xếp hạng, chỉ ghi "Còn chờ: …" để anh chị em nhắc nhau.
 - Nhà chỉ có 1 bé thì thẻ này ẩn đi. Mỗi bé chỉ nhận 1 lần mỗi tuần; sổ tiền vàng ghi "Rương Gia Đình".
+
+## Rương Kho Báu theo 3/10 thử thách, Học Bài từ tài liệu, Pha lê Cầu Vồng (12/2026)
+
+**Rương Kho Báu hằng ngày**: thay 3 nhiệm vụ cố định bằng 10 thử thách, bé chọn làm 3 cái bất kỳ là mở được rương. Mỗi thử thách giữ độ khó như cũ:
+Tra 3 từ · Ôn 5 Flashcard · Thắng 1 Mini-Game · Học Từ Của Ngày · Học Bài (1 lượt) · Đạt ≥ 80% một phần bài học · Thẻ Khám phá hôm nay · Nhật ký biết ơn · Hỏi Gia Sư AI · 1 lượt Thi Đấu.
+
+**Học Bài cùng Cô Cú** (tab mới):
+- Tải PDF, Word (.docx), ảnh chụp trang sách (tối đa 5 ảnh, tự thu nhỏ), tệp chữ, hoặc dán nội dung. Tổng dưới 3 MB.
+- AI (Gemini) đọc tài liệu và trả về: tên, môn học, tóm tắt, 5–7 ý chính, 4–8 từ tiếng Anh bỏ túi, 15 câu hỏi.
+- Câu hỏi có 3 mức Biết / Hiểu / Vận dụng và 3 kiểu: chọn đáp án, đúng/sai, điền chỗ trống. Ngôn ngữ câu hỏi theo tài liệu. Lời giải luôn bằng tiếng Việt, kèm một mẩu tiếng Anh (bấm để nghe) và câu trích trong tài liệu làm bằng chứng.
+- Mỗi lượt 10 câu: câu sai / đến hạn ôn trước, rồi câu mới. Thứ tự câu và đáp án xáo lại mỗi lượt.
+- Lịch ôn 1–3–7–14–30 ngày (hộp Leitner); trả lời sai thì ôn lại ngay lượt sau.
+- "Tạo câu hỏi mới" (Dễ / Vừa / Thử thách) soạn thêm 15 câu không trùng câu cũ. Với PDF/ảnh, máy lưu ghi chú ý chính để tạo lại mà không cần tải lại tệp.
+- Không có khoá AI hoặc AI bận: tự tạo câu điền chỗ trống / đúng-sai từ chữ trong tài liệu (tiếng Việt dùng cụm 2 tiếng lặp lại để đỡ cắt sai từ).
+- Tài liệu chỉ lưu trên máy của bé (mỗi bé một thư viện, tối đa 12 tài liệu). Xong 1 lượt: +15 XP + 2 XP mỗi câu đúng, tính 1 thử thách hằng ngày.
+
+**Pha lê tiến hoá**:
+- Rương Tuần tặng **Pha lê Cầu Vồng** chưa gắn hệ; bé chọn bạn đồng hành nhận, pha lê đổi thành đúng hệ của bạn ấy và được cất trong túi.
+- Pha lê không tự dùng. Khi bạn đủ điều kiện, bé chọn "Tiến hoá ngay" hoặc "Giữ lại để sau". Mọi bạn đủ điều kiện (không chỉ bạn đang đi cùng) đều có nút tiến hoá.
+- Đã tiến hoá vẫn chọn lại được dạng hiển thị nhỏ hơn (Bé con / Thiếu niên). Dạng này hiện ở góc màn hình, trang Bạn Đồng Hành và Thi Đấu.

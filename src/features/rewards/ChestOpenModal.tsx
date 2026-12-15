@@ -158,6 +158,11 @@ export const ChestOpenModal: React.FC<{
                 <p className="mt-1 text-sm font-bold text-slate-600 dark:text-slate-300">
                   {weekly ? "Rương Tuần! Em học đều cả tuần — giỏi quá!" : CHEERS[coins] ?? ""}
                 </p>
+                {weekly ? (
+                  <p className="mt-2 rounded-xl bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:bg-violet-950/40 dark:text-violet-200">
+                    🌈 Kèm 1 Pha lê Cầu Vồng — vào Bạn Đồng Hành để chọn bạn nhận nhé!
+                  </p>
+                ) : null}
                 {typeof result.balance === "number" ? (
                   <p className="mt-2 text-xs font-semibold text-slate-500">Trong ví: {result.balance} 🪙</p>
                 ) : null}
