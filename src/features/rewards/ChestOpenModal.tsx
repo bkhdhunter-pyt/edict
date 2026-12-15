@@ -14,6 +14,8 @@ export interface ChestResult {
   /** Số tiền vàng; null khi đang chờ máy chủ */
   coins: number | null;
   balance?: number;
+  /** Ngọc 💠 nhận thêm */
+  gems?: number;
   xp: number;
   /** Lỗi khi mở rương (mất mạng...) */
   error?: string;
@@ -158,6 +160,9 @@ export const ChestOpenModal: React.FC<{
                 <p className="mt-1 text-sm font-bold text-slate-600 dark:text-slate-300">
                   {weekly ? "Rương Tuần! Em học đều cả tuần — giỏi quá!" : CHEERS[coins] ?? ""}
                 </p>
+                {result.gems ? (
+                  <p className="mt-1 text-base font-extrabold text-cyan-700 dark:text-cyan-300">+{result.gems} 💠 Ngọc cho bạn đồng hành</p>
+                ) : null}
                 {weekly ? (
                   <p className="mt-2 rounded-xl bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800 dark:bg-violet-950/40 dark:text-violet-200">
                     🌈 Kèm 1 Pha lê Cầu Vồng — vào Bạn Đồng Hành để chọn bạn nhận nhé!

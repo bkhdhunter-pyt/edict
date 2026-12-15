@@ -132,6 +132,7 @@ import {
   ensureToday,
   getWordOfDay,
   isAllQuestsDone,
+  questsDone,
   bumpExtraQuest,
   type ExtraQuestId,
 } from "@/features/quests/dailyQuest";
@@ -369,6 +370,49 @@ export default function HomePage(): React.JSX.Element {
     () => calculateLevelInfo(progress.xp),
     [progress.xp]
   );
+
+  /* ---------- Ngọc 💠 từ việc học (máy chủ chống nhận trùng) ---------- */
+  const claimGems = useCallback(
+    (kind: "study" | "badge" | "level", extra: Record<string, unknown>, label: string) => {
+      if (!session) return;
+      familyApi<{ gained: number; gems: number }>("claimGems", { token: session.token, kind, ...extra })
+        .then((res) => {
+          if (res.gained > 0) {
+            const msg = `+${res.gained} 💠 Ngọc · ${label}`;
+            window.setTimeout(() => {
+              setXpToast(msg);
+              window.setTimeout(() => setXpToast((curr) => (curr === msg ? null : curr)), 2800);
+            }, 1400);
+          }
+        })
+        .catch(() => undefined);
+    },
+    [session]
+  );
+
+  // Huy hiệu mới / lên cấp trong lúc học → thưởng Ngọc. Lần đầu thấy hồ sơ (hoặc vừa tải hồ sơ khác) chỉ ghi nhớ, không thưởng.
+  const gemSeenRef = useRef<{ member: string; badges: Set<string>; level: number } | null>(null);
+  useEffect(() => {
+    if (!session) {
+      gemSeenRef.current = null;
+      return;
+    }
+    const cur = gemSeenRef.current;
+    const badges = progress.unlockedBadges ?? [];
+    const fresh = cur && cur.member === session.member.id ? badges.filter((b) => !cur.badges.has(b)) : null;
+    if (!cur || cur.member !== session.member.id || fresh === null || fresh.length > 3 || levelInfo.level - cur.level > 3) {
+      gemSeenRef.current = { member: session.member.id, badges: new Set(badges), level: levelInfo.level };
+      return;
+    }
+    for (const b of fresh) {
+      cur.badges.add(b);
+      claimGems("badge", { id: b }, "Huy hiệu mới");
+    }
+    if (levelInfo.level > cur.level) {
+      for (let l = cur.level + 1; l <= levelInfo.level; l++) claimGems("level", { id: String(l) }, `Lên cấp ${l}`);
+      cur.level = levelInfo.level;
+    }
+  }, [session, progress.unlockedBadges, levelInfo.level, claimGems]);
 
   // Bản tiến độ mới nhất (đọc ngay khi bé bấm liên tục, trước khi React kịp vẽ lại)
   const progressRef = useRef(progress);
@@ -912,8 +956,9 @@ export default function HomePage(): React.JSX.Element {
     // Máy chủ quyết định số tiền vàng; chỉ đánh dấu đã mở khi máy chủ trả lời
     chestBusyRef.current = true;
     setChestResult({ coins: null, xp: CHEST_XP });
-    familyApi<{ coins: number; balance: number; milestones?: Milestone[]; card?: CardDrop | null } & RhythmInfo>("openChest", {
+    familyApi<{ coins: number; balance: number; milestones?: Milestone[]; card?: CardDrop | null; gems?: number } & RhythmInfo>("openChest", {
       token: session.token,
+      questsDone: questsDone(dq),
     })
       .then((res) => {
         setChestResult({
@@ -922,6 +967,7 @@ export default function HomePage(): React.JSX.Element {
           xp: CHEST_XP,
           milestones: res.milestones,
           card: res.card,
+          gems: res.gems,
         });
         markClaimed(res.chestDays);
         if (typeof res.weekDays === "number") applyRhythm(res);
@@ -942,11 +988,11 @@ export default function HomePage(): React.JSX.Element {
     if (!session || chestBusyRef.current) return;
     chestBusyRef.current = true;
     setChestResult({ coins: null, xp: WEEKLY_XP, variant: "weekly" });
-    familyApi<{ coins: number; balance: number; card?: CardDrop } & RhythmInfo>("openWeeklyChest", {
+    familyApi<{ coins: number; balance: number; card?: CardDrop; gems?: number } & RhythmInfo>("openWeeklyChest", {
       token: session.token,
     })
       .then((res) => {
-        setChestResult({ coins: res.coins, balance: res.balance, xp: WEEKLY_XP, variant: "weekly", card: res.card });
+        setChestResult({ coins: res.coins, balance: res.balance, xp: WEEKLY_XP, variant: "weekly", card: res.card, gems: res.gems });
         applyRhythm(res);
         awardXp(WEEKLY_XP, "Mở Rương Tuần");
       })
@@ -1394,12 +1440,16 @@ export default function HomePage(): React.JSX.Element {
         {activeTab === "study" ? (
           <StudyPanel
             owner={session ? `${session.code}:${session.member.id}` : "guest"}
+            session={session}
             grade={session?.member.grade}
             customApiKey={customApiKey}
             soundEnabled={progress.soundEnabled}
             onRunComplete={({ docId, title, correct, total }) => {
               awardXp(15 + correct * 2, `Học Bài: ${title.slice(0, 40)}`, undefined, activityKey("study", docId));
-              if (total >= 5) bumpQuest("study");
+              if (total >= 5) {
+                bumpQuest("study");
+                claimGems("study", { pct: Math.round((correct / total) * 100) }, "Học Bài");
+              }
             }}
           />
         ) : null}

@@ -278,7 +278,7 @@ export const CompanionBuddy: React.FC<{ session: FamilySession | null; soundEnab
             }}
             className="drop-shadow-md"
           >
-            <CompanionSprite key={moodKey} line={line} stage={shownStage(active)} mood={shownMood} size={76} />
+            <CompanionSprite key={moodKey} line={line} stage={shownStage(active)} mood={shownMood} size={76} gear={pets.gear?.[active.id]} />
           </button>
         ) : egg ? (
           <div className="drop-shadow-md" title={`Trứng: ${Math.max(0, studyDays - egg.startDays)}/${egg.needDays} ngày học`}>

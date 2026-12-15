@@ -13,8 +13,11 @@ export const PetCeremony: React.FC<{
   toStage: 0 | 1 | 2;
   soundEnabled: boolean;
   onClose: () => void;
-}> = ({ kind, line, toStage, soundEnabled, onClose }) => {
+  /** Nở trứng: bé đặt tên (null = giữ tên mặc định) */
+  onName?: (nickname: string | null) => void;
+}> = ({ kind, line, toStage, soundEnabled, onClose, onName }) => {
   const [phase, setPhase] = useState<"build" | "reveal">("build");
+  const [name, setName] = useState("");
   const fromStage = (kind === "evolve" ? Math.max(0, toStage - 1) : 0) as 0 | 1 | 2;
   const [vi, en] = line.stages[toStage];
 
@@ -65,9 +68,40 @@ export const PetCeremony: React.FC<{
                 ? `Chào em! Tớ là ${en}. ${line.likesEn} (${line.likesVi}) Từ nay tớ sẽ học cùng em nhé!`
                 : `Cảm ơn em đã chăm học mỗi ngày — nhờ vậy tớ mới lớn được thế này!`}
             </p>
-            <button type="button" onClick={onClose} className="clay-btn-primary mt-4 px-6 py-2.5 text-sm">
-              Tuyệt quá!
-            </button>
+            {onName ? (
+              <form
+                className="mt-4 rounded-2xl bg-sky-50 p-3 text-left dark:bg-slate-800/70"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onName(name.trim() || null);
+                }}
+              >
+                <label htmlFor="hatch-name" className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                  ✏️ Em muốn gọi bạn ấy là gì?
+                </label>
+                <input
+                  id="hatch-name"
+                  value={name}
+                  maxLength={20}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={vi}
+                  className="mt-1 w-full rounded-xl border-2 border-sky-200 bg-white px-3 py-2 text-base font-bold text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">Bạn ấy sẽ học bài cùng em với cái tên này. Sau này vẫn đổi được.</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="submit" disabled={!name.trim()} className="clay-btn-primary flex-1 px-4 py-2 text-sm">
+                    Đặt tên này
+                  </button>
+                  <button type="button" onClick={() => onName(null)} className="clay-btn-ghost flex-1 px-4 py-2 text-sm text-slate-700 dark:text-slate-200">
+                    Giữ tên {vi}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button type="button" onClick={onClose} className="clay-btn-primary mt-4 px-6 py-2.5 text-sm">
+                Tuyệt quá!
+              </button>
+            )}
           </>
         )}
       </div>

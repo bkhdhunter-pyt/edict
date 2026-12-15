@@ -96,6 +96,14 @@ export interface Wallet {
   stardust?: number;
   /** Album đã hoàn thành (đã nhận thưởng) */
   albumsDone?: string[];
+  /** Ngọc 💠: phần thưởng học tập, dùng mua đồ cho bạn đồng hành */
+  gems?: number;
+  /** Lịch sử Ngọc gần đây (mới nhất ở cuối) */
+  gemLog?: Array<{ date: string; gems: number; note: string }>;
+  /** Mã các lần nhận Ngọc một lần duy nhất (huy hiệu, cấp độ) */
+  gemClaims?: string[];
+  /** Số lượt Học Bài đã tính Ngọc trong ngày */
+  gemStudy?: { date: string; count: number };
   /** Bạn đồng hành: trứng, các bạn đã nở, pha lê tiến hoá */
   pets?: PetState;
   /** Những ngày đã gặp Vị khách lạ (giữ 40 ngày) */

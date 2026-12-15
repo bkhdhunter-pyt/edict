@@ -56,6 +56,15 @@ export interface PetState {
   companions: Companion[];
   activeId?: string;
   crystals: Partial<Record<PetElement, number>>;
+  /** Đồ đã mua ở Cửa hàng (mũ, đồ đi kèm, phông nền) */
+  owned?: string[];
+  /** Đồ đang đeo của từng bạn */
+  gear?: Record<string, { hat?: string; held?: string }>;
+  /** Phông nền nhà bạn đồng hành */
+  background?: string;
+  /** Bánh đã cho ăn hôm nay / pha lê đã mua tuần này (giới hạn) */
+  treats?: { date: string; count: number };
+  crystalBuys?: { week: string; count: number };
   /** Pha lê Cầu Vồng chưa chọn bạn nhận (từ Rương Tuần) — bé tặng cho bạn nào thì thành pha lê hệ của bạn đó */
   giftCrystals?: number;
   challenge?: PetChallenge;

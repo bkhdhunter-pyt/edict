@@ -31,6 +31,9 @@ import { CARE_STEPS, GEAR_EVERY, ROBOT_CARE_ENERGY, type CareStep, type LogicPuz
 import { playUiTone, speakEnglishText } from "@/lib/sound";
 import { CompanionSprite, EggSprite, type PetMood } from "./CompanionSprite";
 import { PetCeremony } from "./PetCeremony";
+import { PetShop, backgroundClass } from "./PetShop";
+import type { GemEntry } from "@/data/petShop";
+import { getTodayIso } from "@/lib/storage";
 import { PetProfileCard, useAttackCombo } from "./PetProfileCard";
 
 interface View {
@@ -39,6 +42,10 @@ interface View {
   robots?: Record<string, { care: RobotCare; puzzle: Omit<LogicPuzzle, "answer"> }>;
   studyDays: number;
   stardust: number;
+  gems?: number;
+  gemLog?: GemEntry[];
+  /** Tiền vàng hiện có (máy chủ gửi kèm khi lưu) */
+  coins?: number;
 }
 
 function petName(c: Companion, line: PetLine): string {
@@ -54,7 +61,8 @@ export const PetsPanel: React.FC<{
   const [view, setView] = useState<View | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
-  const [ceremony, setCeremony] = useState<{ kind: "hatch" | "evolve"; line: PetLine; stage: 0 | 1 | 2 } | null>(null);
+  const [ceremony, setCeremony] = useState<{ kind: "hatch" | "evolve"; line: PetLine; stage: 0 | 1 | 2; id?: string } | null>(null);
+  const [coins, setCoins] = useState<number | null>(null);
   const [petMood, setPetMood] = useState<PetMood>("idle");
   const [profile, setProfile] = useState<{ line: PetLine; stage: 0 | 1 | 2; nickname?: string } | null>(null);
   /** Vừa tặng pha lê xong và bạn ấy đủ điều kiện: hỏi bé dùng ngay hay giữ */
@@ -68,7 +76,8 @@ export const PetsPanel: React.FC<{
       setMsg(null);
       try {
         const res = await familyApi<T>(action, { token: session.token, ...payload });
-        setView(res);
+        setView((prev) => ({ ...res, gems: res.gems ?? prev?.gems, gemLog: res.gemLog ?? prev?.gemLog }));
+        if (typeof res.coins === "number") setCoins(res.coins);
         return res;
       } catch (e) {
         setMsg({ text: (e as Error).message, ok: false });
@@ -82,7 +91,15 @@ export const PetsPanel: React.FC<{
 
   useEffect(() => {
     void call("petState");
-  }, [call]);
+    // Số tiền vàng hiện có (petState không kèm) — lấy từ ví
+    if (session) {
+      familyApi<{ balance?: number }>("walletState", { token: session.token })
+        .then((w) => {
+          if (typeof w.balance === "number") setCoins(w.balance);
+        })
+        .catch(() => undefined);
+    }
+  }, [call, session]);
 
   const metrics = useMemo(() => ({ ...clientMetrics(progress), studyDays: view?.studyDays ?? 0 }), [progress, view?.studyDays]);
 
@@ -116,7 +133,7 @@ export const PetsPanel: React.FC<{
     const res = await call<View & { hatched: Companion }>("petHatch", { eggId });
     if (res?.hatched) {
       const line = findPetLine(res.hatched.line);
-      if (line) setCeremony({ kind: "hatch", line, stage: 0 });
+      if (line) setCeremony({ kind: "hatch", line, stage: 0, id: res.hatched.id });
       emitPetsChanged();
     }
   };
@@ -157,7 +174,7 @@ export const PetsPanel: React.FC<{
       {/* Bạn đang đi cùng */}
       <div className="clay-card overflow-hidden">
         <div className="grid gap-4 p-5 sm:p-6 md:grid-cols-[auto_1fr]">
-          <div className="flex flex-col items-center justify-center rounded-3xl bg-gradient-to-b from-sky-50 to-emerald-50 p-4 dark:from-slate-800 dark:to-slate-900">
+          <div className={`flex flex-col items-center justify-center rounded-3xl p-4 ${backgroundClass(pets) ?? "bg-gradient-to-b from-sky-50 to-emerald-50 dark:from-slate-800 dark:to-slate-900"}`}>
             {active && activeLine ? (
               <button
                 type="button"
@@ -174,6 +191,7 @@ export const PetsPanel: React.FC<{
                   stage={shownStage(active)}
                   mood={combo.mood !== "idle" ? combo.mood : petMood}
                   size={190}
+                  gear={pets.gear?.[active.id]}
                 />
               </button>
             ) : pets.eggs[0] ? (
@@ -452,7 +470,7 @@ export const PetsPanel: React.FC<{
                     className="flex flex-col items-center"
                     aria-label={isActive ? `${petName(c, line)} đang đi cùng` : `Chọn ${petName(c, line)} đi cùng`}
                   >
-                    <CompanionSprite line={line} stage={shownStage(c)} size={90} mood={isActive ? "happy" : "idle"} animate={isActive} />
+                    <CompanionSprite line={line} stage={shownStage(c)} size={90} mood={isActive ? "happy" : "idle"} animate={isActive} gear={pets.gear?.[c.id]} />
                     <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{petName(c, line)}</span>
                     <span className="text-[11px] font-semibold text-slate-500">
                       {ELEMENT_INFO[line.element].emoji} {STAGE_VI[c.stage]}
@@ -482,6 +500,27 @@ export const PetsPanel: React.FC<{
           </div>
         </div>
       ) : null}
+
+      {/* Cửa hàng: tiêu Ngọc */}
+      <PetShop
+        pets={pets}
+        gems={view.gems ?? 0}
+        coins={coins}
+        stardust={view.stardust}
+        gemLog={view.gemLog ?? []}
+        busy={busy}
+        today={getTodayIso()}
+        onBuy={(item, id) =>
+          void call<View & { bought?: string }>("petShopBuy", { item, id }).then((res) => {
+            if (!res?.bought) return;
+            playUiTone("xp", soundEnabled);
+            setMsg({ text: "🛍️ Mua thành công!", ok: true });
+            emitPetsChanged();
+          })
+        }
+        onEquip={(id, slot, item) => void call("petEquip", { id, slot, item }).then(() => emitPetsChanged())}
+        onBackground={(item) => void call("petSetBackground", { item }).then(() => emitPetsChanged())}
+      />
 
       {/* Pha lê tiến hoá */}
       <div className="clay-card p-5">
@@ -568,7 +607,22 @@ export const PetsPanel: React.FC<{
       ) : null}
 
       {ceremony ? (
-        <PetCeremony kind={ceremony.kind} line={ceremony.line} toStage={ceremony.stage} soundEnabled={soundEnabled} onClose={() => setCeremony(null)} />
+        <PetCeremony
+          kind={ceremony.kind}
+          line={ceremony.line}
+          toStage={ceremony.stage}
+          soundEnabled={soundEnabled}
+          onClose={() => setCeremony(null)}
+          onName={
+            ceremony.kind === "hatch" && ceremony.id
+              ? (nickname) => {
+                  const id = ceremony.id;
+                  setCeremony(null);
+                  if (nickname) void call("petRename", { id, nickname }).then(() => emitPetsChanged());
+                }
+              : undefined
+          }
+        />
       ) : null}
     </div>
   );

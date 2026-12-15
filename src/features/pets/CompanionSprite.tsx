@@ -2,6 +2,7 @@
 
 import React, { useId } from "react";
 import { ELEMENT_INFO, petArtSrc, type PetLine } from "@/data/companions";
+import { findShopItem } from "@/data/petShop";
 
 export type PetMood =
   | "idle"
@@ -94,7 +95,11 @@ export const CompanionSprite: React.FC<{
   silhouette?: boolean;
   animate?: boolean;
   className?: string;
-}> = ({ line, stage, mood = "idle", size = 120, silhouette = false, animate = true, className = "" }) => {
+  /** Đồ đang đeo (mã món trong Cửa hàng) */
+  gear?: { hat?: string; held?: string };
+}> = ({ line, stage, mood = "idle", size = 120, silhouette = false, animate = true, className = "", gear }) => {
+  const hat = gear?.hat ? findShopItem(gear.hat)?.emoji : undefined;
+  const held = gear?.held ? findShopItem(gear.held)?.emoji : undefined;
   const uid = useId().replace(/:/g, "");
   const elementColor = ELEMENT_INFO[line.element].color;
   const battle = mood === "fierce" || mood === "attack";
@@ -138,6 +143,16 @@ export const CompanionSprite: React.FC<{
         filter={silhouette ? `url(#s${uid})` : undefined}
         style={{ imageRendering: "auto" }}
       />
+      {!silhouette && held ? (
+        <text x={60 + box * 0.36} y="110" fontSize={box * 0.25} textAnchor="middle" className="pet-gear">
+          {held}
+        </text>
+      ) : null}
+      {!silhouette && hat ? (
+        <text x="60" y={y + box * 0.36} fontSize={box * 0.26} textAnchor="middle" transform={`rotate(-10 60 ${y + box * 0.28})`} className="pet-gear">
+          {hat}
+        </text>
+      ) : null}
       {silhouette ? (
         <text x="60" y="70" textAnchor="middle" fontSize="26" fontWeight="800" fill="#ffffff" opacity="0.9">?</text>
       ) : (

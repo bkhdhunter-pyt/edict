@@ -258,3 +258,10 @@ Tra 3 từ · Ôn 5 Flashcard · Thắng 1 Mini-Game · Học Từ Của Ngày �
 - Rương Tuần tặng **Pha lê Cầu Vồng** chưa gắn hệ; bé chọn bạn đồng hành nhận, pha lê đổi thành đúng hệ của bạn ấy và được cất trong túi.
 - Pha lê không tự dùng. Khi bạn đủ điều kiện, bé chọn "Tiến hoá ngay" hoặc "Giữ lại để sau". Mọi bạn đủ điều kiện (không chỉ bạn đang đi cùng) đều có nút tiến hoá.
 - Đã tiến hoá vẫn chọn lại được dạng hiển thị nhỏ hơn (Bé con / Thiếu niên). Dạng này hiện ở góc màn hình, trang Bạn Đồng Hành và Thi Đấu.
+
+## Ngọc 💠, Cửa hàng Bạn Đồng Hành, Học Bài cùng bạn đồng hành (12/2026)
+
+- **Ngọc 💠** là đơn vị riêng cho việc học (tiền vàng vẫn để đổi quà thật với bố mẹ). Nhận Ngọc: Rương Kho Báu +2 (+1 cho mỗi thử thách làm thêm ngoài 3 cái, tối đa +3), Rương Tuần +5, Rương Gia Đình +3, mốc chăm chỉ +5, Học Bài đạt ≥70% +1 / đúng hết +2 (tối đa 4 lượt/ngày), huy hiệu mới +3, lên cấp +2. Máy chủ chống nhận trùng.
+- **Cửa hàng** (trang Bạn Đồng Hành): bánh năng lượng (tối đa 3 lần/ngày), mũ, đồ chơi đi kèm, phông nền, Pha lê Cầu Vồng (tối đa 2 viên/tuần). Hiển thị Ngọc, tiền vàng, bụi sao và các loại pha lê đang có. Mỗi món kèm tên tiếng Anh bấm để nghe.
+- **Học Bài**: trước khi trứng nở là "Bạn Đồng Hành"; sau khi nở là "Học Bài cùng {tên bé đặt / tên mặc định}". Khi trứng nở, bé được đặt tên ngay.
+- **AI soạn câu hỏi**: hỏi bản chất, vận dụng, bài luyện mới cùng dạng (với đề thi), cấm chép câu tài liệu rồi khoét trống; mỗi câu có nhãn kỹ năng và gợi ý. Hai phần (kiến thức cốt lõi + vận dụng) chạy song song, có suy nghĩ ("low").

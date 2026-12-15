@@ -108,6 +108,8 @@ interface StructuredRequest {
   timeoutMs?: number;
   /** Sau chừng này mà model chính chưa xong thì gọi thêm model dự phòng (mặc định 6 giây) */
   hedgeAfterMs?: number;
+  /** Mức suy nghĩ của model (mặc định "minimal" cho nhanh) */
+  thinking?: "minimal" | "low" | "medium";
 }
 
 function isThinkingConfigError(err: unknown): boolean {
@@ -140,7 +142,7 @@ async function callModel(
         ...base,
         // Từ điển cho học sinh không cần suy luận dài: trả lời nhanh hơn rất nhiều
         generation_config: {
-          thinking_level: "minimal",
+          thinking_level: req.thinking ?? "minimal",
           max_output_tokens: req.maxOutputTokens ?? 1600,
         },
       },

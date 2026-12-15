@@ -1,11 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, FileUp, Loader2, RefreshCw, Trash2, Volume2, X } from "lucide-react";
 import confetti from "@/lib/effects";
 import { emitMood, emitPraise } from "@/lib/pets";
 import { playComboSound, playUiTone, speakEnglishText } from "@/lib/sound";
 import { getTodayIso } from "@/lib/storage";
+import { scrollToSectionSoon } from "@/lib/scroll";
+import type { FamilySession } from "@/lib/familyClient";
+import { CompanionSprite, EggSprite } from "@/features/pets/CompanionSprite";
+import { useActiveCompanion, type ActiveCompanion } from "@/features/pets/useActiveCompanion";
 import {
   DIFFICULTY_VI,
   LEVEL_INFO,
@@ -101,19 +105,37 @@ async function prepareFile(file: File): Promise<Upload> {
 }
 
 const ACCEPT = ".pdf,.docx,.txt,.md,image/*";
-const LOADING_LINES = [
-  "🦉 Cô Cú đang đọc tài liệu của em…",
-  "📌 Đang tìm những ý quan trọng nhất…",
+/** Bạn học cùng bé: bạn đồng hành đã nở (tên bé đặt / tên mặc định), hoặc "Bạn Đồng Hành" khi trứng chưa nở */
+interface Helper {
+  name: string;
+  active: ActiveCompanion | null;
+}
+const HelperCtx = createContext<Helper>({ name: "Bạn Đồng Hành", active: null });
+const useHelper = () => useContext(HelperCtx);
+
+const HelperAvatar: React.FC<{ size: number; mood?: "idle" | "happy" | "excited" | "love" }> = ({ size, mood = "happy" }) => {
+  const { active } = useHelper();
+  return active ? (
+    <CompanionSprite line={active.line} stage={active.stage} mood={mood} size={size} gear={active.gear} />
+  ) : (
+    <EggSprite progress={0.6} size={size} />
+  );
+};
+
+const loadingLines = (name: string) => [
+  `📖 ${name} đang đọc tài liệu của em…`,
+  "🔎 Đang tìm những kiến thức quan trọng nhất…",
   "🧩 Đang soạn câu hỏi Biết – Hiểu – Vận dụng…",
+  "✏️ Đang ra thêm bài luyện mới cùng dạng…",
   "🇬🇧 Đang chọn vài từ tiếng Anh hay để tặng em…",
   "✨ Sắp xong rồi, em chờ chút nhé!",
 ];
-
 /* ---------- Bảng điều khiển chính ---------- */
 
 export interface StudyPanelProps {
   /** Mã người học (để mỗi bé có thư viện riêng) */
   owner: string;
+  session: FamilySession | null;
   grade?: number;
   customApiKey: string;
   soundEnabled: boolean;
@@ -123,9 +145,22 @@ export interface StudyPanelProps {
 
 type Screen = { kind: "library" } | { kind: "add" } | { kind: "doc"; id: string } | { kind: "run"; id: string };
 
-export const StudyPanel: React.FC<StudyPanelProps> = ({ owner, grade, customApiKey, soundEnabled, onRunComplete }) => {
+export const StudyPanel: React.FC<StudyPanelProps> = ({ owner, session, grade, customApiKey, soundEnabled, onRunComplete }) => {
   const [docs, setDocs] = useState<StudyDoc[]>([]);
   const [screen, setScreen] = useState<Screen>({ kind: "library" });
+  const { active } = useActiveCompanion(session);
+  const helper = useMemo<Helper>(() => ({ name: active?.name ?? "Bạn Đồng Hành", active }), [active]);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const firstScreen = useRef(true);
+
+  // Đổi màn hình (thư viện / tài liệu / lượt học): cuộn tới đầu phần Học Bài, chừa chỗ thanh menu
+  useEffect(() => {
+    if (firstScreen.current) {
+      firstScreen.current = false;
+      return;
+    }
+    scrollToSectionSoon(() => rootRef.current);
+  }, [screen]);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
 
   useEffect(() => {
@@ -159,7 +194,8 @@ export const StudyPanel: React.FC<StudyPanelProps> = ({ owner, grade, customApiK
   const current = screen.kind === "doc" || screen.kind === "run" ? docs.find((d) => d.id === screen.id) : undefined;
 
   return (
-    <div className="space-y-4">
+    <HelperCtx.Provider value={helper}>
+    <div ref={rootRef} className="space-y-4">
       {notice ? (
         <p
           role="status"
@@ -192,7 +228,7 @@ export const StudyPanel: React.FC<StudyPanelProps> = ({ owner, grade, customApiK
               generations: 1,
             };
             persist([doc, ...docs].slice(0, MAX_DOCS));
-            setNotice(msg ? { text: msg, ok: false } : { text: `🦉 Đã soạn xong ${pack.questions.length} câu hỏi cho "${pack.title}"!`, ok: true });
+            setNotice(msg ? { text: msg, ok: false } : { text: `✨ ${helper.name} đã soạn xong ${pack.questions.length} câu hỏi cho "${pack.title}"!`, ok: true });
             setScreen({ kind: "doc", id: doc.id });
           }}
         />
@@ -209,9 +245,16 @@ export const StudyPanel: React.FC<StudyPanelProps> = ({ owner, grade, customApiK
             persist(docs.filter((d) => d.id !== current.id));
             setScreen({ kind: "library" });
           }}
-          onMore={(questions, msg) => {
-            updateDoc(current.id, (d) => ({ ...d, questions: [...d.questions, ...questions].slice(-120), generations: d.generations + 1 }));
-            setNotice({ text: msg ?? `✨ Thêm ${questions.length} câu hỏi mới! Lượt học tới sẽ ưu tiên những câu này.`, ok: !msg });
+          onMore={(questions, msg, replace) => {
+            updateDoc(current.id, (d) =>
+              replace
+                ? { ...d, questions, stats: {}, offline: false, generations: d.generations + 1 }
+                : { ...d, questions: [...d.questions, ...questions].slice(-120), generations: d.generations + 1 }
+            );
+            setNotice({
+              text: msg ?? (replace ? `✨ ${helper.name} đã soạn lại ${questions.length} câu hỏi mới bằng AI!` : `✨ Thêm ${questions.length} câu hỏi mới! Lượt học tới sẽ ưu tiên những câu này.`),
+              ok: !msg,
+            });
           }}
           onError={(text) => setNotice({ text, ok: false })}
         />
@@ -233,6 +276,7 @@ export const StudyPanel: React.FC<StudyPanelProps> = ({ owner, grade, customApiK
         />
       ) : null}
     </div>
+    </HelperCtx.Provider>
   );
 };
 
@@ -240,14 +284,18 @@ export const StudyPanel: React.FC<StudyPanelProps> = ({ owner, grade, customApiK
 
 const Library: React.FC<{ docs: StudyDoc[]; onAdd: () => void; onOpen: (id: string) => void }> = ({ docs, onAdd, onOpen }) => {
   const today = getTodayIso();
+  const helper = useHelper();
   return (
     <>
       <div className="clay-card overflow-hidden">
-        <div className="grid gap-4 bg-gradient-to-br from-violet-50 via-sky-50 to-amber-50 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-6 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800">
+        <div className="grid gap-4 bg-gradient-to-br from-violet-50 via-sky-50 to-amber-50 p-5 sm:grid-cols-[auto_1fr_auto] sm:items-center sm:p-6 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800">
+          <div className="flex justify-center">
+            <HelperAvatar size={96} />
+          </div>
           <div>
-            <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">📚 Học Bài cùng Cô Cú</h2>
+            <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">📚 Học Bài cùng {helper.name}</h2>
             <p className="mt-1 max-w-xl text-sm text-slate-600 dark:text-slate-300">
-              Tải bài học, đề cương hay ảnh chụp trang sách lên. Cô Cú đọc rồi soạn {RUN_SIZE}–15 câu hỏi giúp em{" "}
+              Tải bài học, đề cương hay ảnh chụp trang sách lên. {helper.name} đọc rồi soạn {RUN_SIZE}–15 câu hỏi giúp em{" "}
               <strong>hiểu nhanh, hiểu sâu, nhớ lâu</strong>. Mỗi lượt học, câu hỏi và đáp án được xáo lại; câu nào sai sẽ quay lại để em ôn.
             </p>
             <p className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-extrabold">
@@ -266,7 +314,7 @@ const Library: React.FC<{ docs: StudyDoc[]; onAdd: () => void; onOpen: (id: stri
 
       {docs.length === 0 ? (
         <div className="clay-card p-6 text-center text-sm text-slate-600 dark:text-slate-300">
-          <p className="text-4xl" aria-hidden="true">🦉</p>
+          <div className="flex justify-center"><HelperAvatar size={72} mood="idle" /></div>
           <p className="mt-2 font-bold">Chưa có tài liệu nào.</p>
           <p className="mt-1">Em thử tải một bài Khoa học, một bài đọc tiếng Anh hay đề ôn thi nhé. Hỗ trợ PDF, Word (.docx), ảnh chụp và tệp chữ.</p>
         </div>
@@ -313,7 +361,8 @@ const Library: React.FC<{ docs: StudyDoc[]; onAdd: () => void; onOpen: (id: stri
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>Đọc phần <strong>Ý chính</strong> và tự nói lại bằng lời của em trước khi làm câu hỏi.</li>
           <li>Tự nghĩ ra đáp án trước khi nhìn các lựa chọn — não nhớ lâu hơn khi phải cố nhớ lại.</li>
-          <li>Câu sai không sao cả: Cô Cú sẽ hỏi lại ở lượt sau. Câu đúng được hẹn ôn sau {REVIEW_DAYS.join(", ")} ngày.</li>
+          <li>Câu sai không sao cả: {helper.name} sẽ hỏi lại ở lượt sau. Câu đúng được hẹn ôn sau {REVIEW_DAYS.join(", ")} ngày.</li>
+          {helper.active ? null : <li>Khi trứng nở, bạn đồng hành của em sẽ học bài cùng em — em đặt tên gì, bạn ấy mang tên đó!</li>}
           <li>Học xong nhiều lượt, bấm <strong>Tạo câu hỏi mới</strong> để thử thách ở góc nhìn khác.</li>
           <li>Tài liệu được gửi tới AI để soạn câu hỏi rồi lưu ngay trên máy này, không đăng lên đâu cả.</li>
         </ul>
@@ -330,6 +379,8 @@ const AddDoc: React.FC<{
   onCancel: () => void;
   onCreated: (pack: StudyPack, notice?: string) => void;
 }> = ({ grade, customApiKey, onCancel, onCreated }) => {
+  const helper = useHelper();
+  const lines = useMemo(() => loadingLines(helper.name), [helper.name]);
   const [files, setFiles] = useState<Upload[]>([]);
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
@@ -342,9 +393,9 @@ const AddDoc: React.FC<{
 
   useEffect(() => {
     if (!busy) return;
-    const t = window.setInterval(() => setLine((l) => (l + 1) % LOADING_LINES.length), 4000);
+    const t = window.setInterval(() => setLine((l) => (l + 1) % lines.length), 5000);
     return () => window.clearInterval(t);
-  }, [busy]);
+  }, [busy, lines.length]);
 
   const total = files.reduce((s, f) => s + f.size, 0);
 
@@ -383,11 +434,12 @@ const AddDoc: React.FC<{
           files: files.map(({ name, mime, data }) => ({ name, mime, data })),
           difficulty,
           grade,
+          helper: helper.name,
           apiKey: customApiKey || undefined,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { pack?: StudyPack; notice?: string; error?: string };
-      if (!res.ok || !data.pack) throw new Error(data.error ?? "Cô Cú chưa đọc được tài liệu. Em thử lại nhé.");
+      if (!res.ok || !data.pack) throw new Error(data.error ?? `${helper.name} chưa đọc được tài liệu. Em thử lại nhé.`);
       onCreated({ ...data.pack, title: title.trim() || data.pack.title }, data.notice);
     } catch (e) {
       setError((e as Error).message);
@@ -484,7 +536,7 @@ const AddDoc: React.FC<{
             maxLength={80}
             onChange={(e) => setTitle(e.target.value)}
             disabled={busy}
-            placeholder="Cô Cú sẽ tự đặt tên nếu em bỏ trống"
+            placeholder={`${helper.name} sẽ tự đặt tên nếu em bỏ trống`}
             className="mt-1 w-full rounded-xl border-2 border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900 dark:text-white"
           />
         </div>
@@ -511,9 +563,14 @@ const AddDoc: React.FC<{
 
       <button type="button" disabled={busy} onClick={() => void submit()} className="clay-btn-gold mt-4 inline-flex w-full items-center justify-center gap-2 py-3 text-sm">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BookOpen className="h-4 w-4" />}
-        {busy ? LOADING_LINES[line] : "Nhờ Cô Cú soạn câu hỏi"}
+        {busy ? lines[line] : `Nhờ ${helper.name} soạn câu hỏi`}
       </button>
-      {busy ? <p className="mt-2 text-center text-xs text-slate-500">Tài liệu dài có thể mất khoảng 20–40 giây.</p> : null}
+      {busy ? (
+        <div className="mt-3 flex items-center justify-center gap-3">
+          <HelperAvatar size={64} mood="excited" />
+          <p className="text-xs text-slate-500">AI đọc kỹ và tự kiểm tra đáp án nên có thể mất 30–90 giây. Em đừng tắt trang nhé!</p>
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -527,9 +584,10 @@ const DocView: React.FC<{
   onBack: () => void;
   onStart: () => void;
   onDelete: () => void;
-  onMore: (questions: StudyPack["questions"], notice?: string) => void;
+  onMore: (questions: StudyPack["questions"], notice?: string, replace?: boolean) => void;
   onError: (text: string) => void;
 }> = ({ doc, grade, customApiKey, onBack, onStart, onDelete, onMore, onError }) => {
+  const helper = useHelper();
   const today = getTodayIso();
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -539,7 +597,7 @@ const DocView: React.FC<{
   const due = dueCount(doc, today);
   const fresh = doc.questions.filter((q) => !doc.stats[q.id]?.seen).length;
 
-  const more = async () => {
+  const more = async (replace = false) => {
     setBusy(true);
     try {
       const res = await fetch("/api/study", {
@@ -548,20 +606,20 @@ const DocView: React.FC<{
         body: JSON.stringify({
           mode: "more",
           source: doc.source,
-          avoid: doc.questions.map((q) => q.question),
-          avoidIds: doc.questions.map((q) => q.id),
+          avoid: replace ? [] : doc.questions.map((q) => q.question),
+          avoidIds: replace ? [] : doc.questions.map((q) => q.id),
           difficulty,
-          offline: doc.offline === true && !customApiKey ? true : undefined,
+          helper: helper.name,
           grade,
           apiKey: customApiKey || undefined,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { pack?: Partial<StudyPack>; notice?: string; error?: string };
       if (!res.ok || !data.pack?.questions?.length) throw new Error(data.error ?? "Chưa tạo được câu hỏi mới. Em thử lại nhé.");
-      const known = new Set(doc.questions.map((q) => q.id));
+      const known = new Set(replace ? [] : doc.questions.map((q) => q.id));
       const added = data.pack.questions.filter((q) => !known.has(q.id));
-      if (added.length === 0) throw new Error("Cô Cú đã hỏi gần hết ý trong tài liệu này rồi! Em ôn lại các câu cũ nhé.");
-      onMore(added, data.notice);
+      if (added.length === 0) throw new Error(`${helper.name} đã hỏi gần hết ý trong tài liệu này rồi! Em ôn lại các câu cũ nhé.`);
+      onMore(added, data.notice, replace);
     } catch (e) {
       onError((e as Error).message);
     } finally {
@@ -615,6 +673,17 @@ const DocView: React.FC<{
           })}
         </div>
 
+        {doc.offline ? (
+          <div className="mt-4 rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
+            <p className="font-bold text-amber-900 dark:text-amber-200">
+              Bộ câu hỏi này được tạo theo cách đơn giản (chép câu trong tài liệu), chưa dùng AI.
+            </p>
+            <button type="button" disabled={busy} onClick={() => void more(true)} className="clay-btn-primary mt-2 inline-flex items-center gap-2 px-4 py-2 text-sm">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              {busy ? `${helper.name} đang soạn lại…` : `Nhờ ${helper.name} soạn lại bằng AI`}
+            </button>
+          </div>
+        ) : null}
         <button type="button" onClick={onStart} className="clay-btn-gold mt-4 w-full py-3 text-base">
           ▶️ Bắt đầu lượt học ({Math.min(RUN_SIZE, doc.questions.length)} câu)
         </button>
@@ -672,7 +741,7 @@ const DocView: React.FC<{
       <div className="clay-card p-5">
         <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">🔄 Làm mới bộ câu hỏi</h3>
         <p className="text-xs text-slate-500">
-          Cô Cú đọc lại tài liệu và soạn thêm câu hỏi ở góc nhìn khác, không trùng câu cũ. Câu cũ vẫn được giữ để ôn.
+          {helper.name} đọc lại tài liệu và soạn thêm câu hỏi ở góc nhìn khác, không trùng câu cũ. Câu cũ vẫn được giữ để ôn.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {(Object.keys(DIFFICULTY_VI) as StudyDifficulty[]).map((d) => (
@@ -687,9 +756,9 @@ const DocView: React.FC<{
               {DIFFICULTY_VI[d]}
             </button>
           ))}
-          <button type="button" disabled={busy} onClick={() => void more()} className="clay-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm">
+          <button type="button" disabled={busy} onClick={() => void more(false)} className="clay-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            {busy ? "Cô Cú đang soạn…" : "Tạo câu hỏi mới"}
+            {busy ? `${helper.name} đang soạn… (30–90 giây)` : "Tạo câu hỏi mới"}
           </button>
         </div>
       </div>
@@ -718,7 +787,17 @@ const RunView: React.FC<{
   const [results, setResults] = useState<boolean[]>([]);
   const [combo, setCombo] = useState(0);
   const [bestCombo, setBestCombo] = useState(0);
+  const [showHint, setShowHint] = useState(false);
   const finishedRef = useRef(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const helper = useHelper();
+
+  // Sang câu mới / xem kết quả: đưa đầu thẻ câu hỏi lên ngay dưới thanh menu
+  useEffect(() => {
+    if (index > 0 || round > 0) scrollToSectionSoon(() => cardRef.current);
+    setShowHint(false);
+  }, [index, round]);
 
   const q = questions[index];
   const done = index >= questions.length;
@@ -740,6 +819,8 @@ const RunView: React.FC<{
     if (picked !== null || !q) return;
     const ok = i === q.answer;
     setPicked(i);
+    // Đưa nút "Câu tiếp theo" vào tầm bấm bàn phím mà không làm trang nhảy
+    window.requestAnimationFrame(() => nextRef.current?.focus({ preventScroll: true }));
     setResults((r) => [...r, ok]);
     onAnswer(q.id, ok);
     if (ok) {
@@ -775,7 +856,7 @@ const RunView: React.FC<{
     const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 50 ? 1 : 0;
     const wrong = questions.filter((_, i) => !results[i]);
     return (
-      <div className="clay-card p-5 text-center sm:p-6">
+      <div ref={cardRef} className="clay-card p-5 text-center sm:p-6">
         <p className="text-4xl" aria-label={`${stars} sao`}>
           {"⭐".repeat(stars)}
           {"☆".repeat(3 - stars)}
@@ -833,7 +914,7 @@ const RunView: React.FC<{
   const right = answered && picked === q.answer;
   const lv = LEVEL_INFO[q.level];
   return (
-    <div className="clay-card p-5 sm:p-6">
+    <div ref={cardRef} className="clay-card scroll-mt-4 p-5 sm:p-6">
       <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={onExit} className="text-xs font-extrabold text-sky-700 hover:underline dark:text-sky-300">
           ✕ Dừng
@@ -856,6 +937,7 @@ const RunView: React.FC<{
         <span className="rounded-full bg-violet-100 px-2 py-0.5 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200" title={lv.hint}>
           {lv.emoji} {lv.vi} · {lv.en}
         </span>
+        {q.skill ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">🎯 {q.skill}</span> : null}
         {q.retry ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">🔁 Ôn lại câu từng sai</span> : null}
         {q.fresh ? <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">🆕 Câu mới</span> : null}
       </p>
@@ -908,12 +990,28 @@ const RunView: React.FC<{
               <span>🇬🇧 {q.englishTip}</span>
             </button>
           ) : null}
-          <button type="button" onClick={next} autoFocus className="clay-btn-primary mt-3 w-full py-2.5 text-sm">
+          <button ref={nextRef} type="button" onClick={next} className="clay-btn-primary mt-3 w-full py-2.5 text-sm">
             {index + 1 >= questions.length ? "Xem kết quả" : "Câu tiếp theo →"}
           </button>
         </div>
       ) : (
-        <p className="mt-3 text-xs text-slate-500">Mẹo: nghĩ ra đáp án trong đầu trước khi nhìn các lựa chọn nhé!</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {q.hint ? (
+            showHint ? (
+              <p className="flex items-start gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900 dark:bg-sky-950/40 dark:text-sky-100">
+                <HelperAvatar size={32} />
+                <span>
+                  <strong>{helper.name} gợi ý:</strong> {q.hint}
+                </span>
+              </p>
+            ) : (
+              <button type="button" onClick={() => setShowHint(true)} className="rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-extrabold text-sky-800 hover:bg-sky-100 dark:bg-sky-950/40 dark:text-sky-200">
+                💡 Xin gợi ý
+              </button>
+            )
+          ) : null}
+          {showHint ? null : <p className="text-xs text-slate-500">Mẹo: nghĩ ra đáp án trong đầu trước khi nhìn các lựa chọn nhé!</p>}
+        </div>
       )}
     </div>
   );

@@ -7,8 +7,10 @@
 export function scrollToSection(el: HTMLElement | null, offset = 12): void {
   if (!el || typeof window === "undefined") return;
   // Chừa chỗ cho thanh menu dính trên đầu trang
-  const header = document.querySelector<HTMLElement>("header.sticky");
-  const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+  // Thanh menu chỉ dính trên màn hình rộng (lớp "sm:sticky"), nên kiểm tra kiểu hiển thị thật
+  const header = document.querySelector<HTMLElement>("header");
+  const sticky = header ? ["sticky", "fixed"].includes(window.getComputedStyle(header).position) : false;
+  const headerBottom = header && sticky ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
   offset += headerBottom;
   const rect = el.getBoundingClientRect();
   const fullyVisible = rect.top >= headerBottom && rect.top < window.innerHeight * 0.4;

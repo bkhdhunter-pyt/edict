@@ -14,6 +14,7 @@ interface WalletState {
   today: string;
   balance: number;
   earned: number;
+  gems?: number;
   entries: CoinEntry[];
   todayChest: number | null;
   items: ShopItem[];
@@ -177,6 +178,9 @@ export const TreasurePanel: React.FC<{
             <p className="text-xs font-semibold text-slate-500">
               Đã tích luỹ {state.earned} đồng
               {pendingCount > 0 ? ` · ${pendingCount} quà chờ bố mẹ trao` : ""}
+            </p>
+            <p className="mt-1 inline-flex rounded-full bg-cyan-100 px-2.5 py-0.5 text-xs font-extrabold text-cyan-900 dark:bg-cyan-900/40 dark:text-cyan-100" title="Ngọc dùng mua đồ cho bạn đồng hành ở Cửa hàng">
+              💠 {state.gems ?? 0} Ngọc · mua đồ ở Cửa hàng Bạn Đồng Hành
             </p>
             <p className="mt-1 text-xs font-bold text-slate-600 dark:text-slate-300">
               {state.todayChest !== null

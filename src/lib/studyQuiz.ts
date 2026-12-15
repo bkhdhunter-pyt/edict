@@ -28,6 +28,10 @@ export interface StudyQuestion {
   englishTip?: string;
   /** Câu trích trong tài liệu làm bằng chứng */
   quote?: string;
+  /** Kiến thức / kỹ năng câu này luyện (vd "Giới từ chỉ nơi chốn") */
+  skill?: string;
+  /** Gợi ý nhỏ trước khi chọn đáp án */
+  hint?: string;
 }
 
 export interface StudyVocab {
@@ -228,6 +232,8 @@ export function sanitizeQuestions(raw: unknown, avoid: ReadonlySet<string> = new
       explanationVi: clean(r.explanationVi, 600) || "Em xem lại đoạn này trong tài liệu nhé.",
       englishTip: clean(r.englishTip, 200) || undefined,
       quote: clean(r.quote, 240) || undefined,
+      skill: clean(r.skill, 60) || undefined,
+      hint: clean(r.hint, 200) || undefined,
     });
   }
   return out;
